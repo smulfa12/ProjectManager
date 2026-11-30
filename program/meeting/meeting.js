@@ -16,6 +16,11 @@ const KEY = 'pm.meeting';
 
 /** Catatan update terakhir (bukan "Dibuat"). */
 const lastNote = (id) => projects.history(id).find((h) => h.action !== 'create' && h.note);
+/** Nomor Jira untuk urutan: "BV-5597" → 5597, tanpa angka → null. */
+const jiraNumber = (p) => {
+  const m = /(\d+)/.exec(String(p.jiraNo || ''));
+  return m ? Number(m[1]) : null;
+};
 /** Sudah ada update di tanggal meeting? */
 const updatedOn = (id, date) => projects.history(id).some((h) => h.action === 'note' && h.createdAt.slice(0, 10) === date);
 
@@ -28,7 +33,7 @@ export default {
     try {
       saved = JSON.parse(sessionStorage.getItem(KEY)) || {};
     } catch { /* abaikan */ }
-    const f = { date: today(), clientId: '', pic: '', type: '', scope: 'open', q: '', hideDone: false, ...saved, date: saved.date || today() };
+    const f = { date: today(), clientId: '', pic: '', type: '', scope: 'open', q: '', hideDone: false, sort: 'client', ...saved, date: saved.date || today() };
     const pics = [...new Set(projects.list().map((p) => p.picMlpt).filter(Boolean))].sort();
     // pilihan PIC MLPT saat mengganti: PIC yang sudah ada + nama user tim
     const picChoices = [...new Set([...pics, ...members.visible().map((m) => m.name)])].sort();
@@ -47,7 +52,9 @@ export default {
         <label class="field"><span>Status</span><select class="input input--sm" data-f="scope">
           <option value="open" ${f.scope === 'open' ? 'selected' : ''}>Belum selesai</option><option value="" ${!f.scope ? 'selected' : ''}>Semua</option>
           ${options(master.statusNames(), f.scope)}</select></label>
-        <label class="field meeting-search"><span>Cari</span><input class="input input--sm" data-f="q" value="${esc(f.q)}" placeholder="ID, Jira, nama project…" /></label>
+        <label class="field"><span>Urutkan</span><select class="input input--sm" data-f="sort">${options(
+          [{ k: 'client', l: 'Client → PIC' }, { k: 'jira', l: 'No Jira (kecil → besar)' }, { k: 'jira-desc', l: 'No Jira (besar → kecil)' }], f.sort, { valueKey: 'k', labelKey: 'l' })}</select></label>
+        <label class="field meeting-search"><span>Cari</span><input class="input input--sm" data-f="q" value="${esc(f.q)}" placeholder="No Jira, nama project, PIC…" /></label>
         <label class="check small"><input type="checkbox" data-f="hideDone" ${f.hideDone ? 'checked' : ''} /> Sembunyikan yang sudah diupdate</label>
       </div>
       <div class="meeting-progress" data-progress></div>
@@ -65,7 +72,16 @@ export default {
         .filter((p) => (f.scope === 'open' ? !master.isClosed(p.status) : !f.scope || p.status === f.scope))
         .filter((p) => projects.matches(p, f.q))
         .filter((p) => !f.hideDone || !updatedOn(p.id, f.date))
-        .sort((a, b) => clients.nameOf(a.clientId).localeCompare(clients.nameOf(b.clientId)) || (a.picMlpt || '').localeCompare(b.picMlpt || '') || a.code.localeCompare(b.code));
+        .sort((a, b) => {
+          if (f.sort === 'jira' || f.sort === 'jira-desc') {
+            // nomor Jira (BV-5597 → 5597); tanpa nomor (Channel, dll.) di akhir
+            const na = jiraNumber(a);
+            const nb = jiraNumber(b);
+            if (na === null || nb === null) return (na === null) - (nb === null) || String(a.jiraNo || '').localeCompare(String(b.jiraNo || ''));
+            return f.sort === 'jira' ? na - nb : nb - na;
+          }
+          return clients.nameOf(a.clientId).localeCompare(clients.nameOf(b.clientId)) || (a.picMlpt || '').localeCompare(b.picMlpt || '') || (jiraNumber(a) ?? 1e9) - (jiraNumber(b) ?? 1e9);
+        });
 
     function progress() {
       const all = projects
@@ -96,25 +112,26 @@ export default {
       body.innerHTML = `
         <div class="card card--flush"><div class="table-wrap">
           <table class="table meeting-table">
-            <thead><tr><th class="meeting-project">Project</th><th>PIC MLPT</th><th>Target</th><th style="width:22%">Update terakhir</th><th>Status</th><th style="width:28%">Update ${dateLabel(f.date)}</th><th></th></tr></thead>
+            <thead><tr><th class="meeting-project">Project</th><th>PIC MLPT</th><th>Target</th><th>Status</th><th style="width:26%">Update ${dateLabel(f.date)}</th><th style="width:22%">Update terakhir</th><th></th></tr></thead>
             <tbody>
               ${rows
                 .map((p) => {
-                  const head = p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="7">🏦 ${esc(clients.nameOf(p.clientId))}</td></tr>` : '';
+                  const grouped = f.sort === 'client';
+                  const head = grouped && p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="7">🏦 ${esc(clients.nameOf(p.clientId))}</td></tr>` : '';
                   lastClient = p.clientId;
                   const late = p.target && !master.isClosed(p.status) && daysUntil(p.target) < 0;
                   const done = updatedOn(p.id, f.date);
                   return `${head}
                   <tr data-pid="${esc(p.id)}" class="${done ? 'is-done' : ''}">
                     <td class="meeting-project">
-                      <div class="nowrap"><a href="#/project/detail?id=${esc(p.id)}&tab=history" target="_blank" rel="noopener"><b>${esc(p.code)}</b></a> <small class="muted">· ${jiraLink(p)} · ${esc(p.type || '-')}</small></div>
-                      <div class="meeting-title">${esc(p.title || p.outstanding || '-')}</div>
+                      <a class="meeting-title project-link" href="#/project/detail?id=${esc(p.id)}&tab=history" target="_blank" rel="noopener" title="Buka project (tab baru)">${esc(p.title || p.outstanding || p.code)}</a>
+                      <div class="small muted nowrap">${jiraLink(p)} · ${esc(p.type || '-')}${grouped ? '' : ` · ${esc(clients.get(p.clientId)?.code || '')}`}</div>
                     </td>
                     <td><input class="input input--sm meeting-pic" data-pic list="pm-meeting-pics" value="${esc(p.picMlpt || '')}" placeholder="PIC MLPT" /></td>
                     <td><input class="input input--sm meeting-target ${late ? 'is-late' : ''}" type="date" data-target value="${esc(p.target || '')}" ${master.canSetTarget(p.status) ? '' : 'disabled'} title="${targetTitle(p.status, late)}" /></td>
-                    <td data-last>${lastCell(p)}</td>
                     <td><select class="input input--sm" data-status>${options(master.statusNames(), p.status)}</select></td>
                     <td><textarea class="input meeting-note" rows="1" data-note placeholder="Ketik update…" title="Enter = simpan & lanjut · Shift+Enter = baris baru"></textarea></td>
+                    <td data-last>${lastCell(p)}</td>
                     <td class="actions"><span data-flag>${done ? badge('✓ diupdate', 'green') : ''}</span></td>
                   </tr>`;
                 })
@@ -238,7 +255,7 @@ export default {
       const text =
         `Notulen Weekly Meeting — ${dateLabel(f.date)}\n` +
         Object.entries(byClient)
-          .map(([c, xs]) => `\n${c}\n` + xs.map(({ p, notes }) => `- ${p.code}${p.jiraNo ? ` (${p.jiraNo})` : ''} ${p.title || ''} [${p.status}] — PIC ${p.picMlpt || '-'}: ${notes.map((n) => n.note).join('; ')}`).join('\n'))
+          .map(([c, xs]) => `\n${c}\n` + xs.map(({ p, notes }) => `- ${p.jiraNo || p.code} ${p.title || ''} [${p.status}] — PIC ${p.picMlpt || '-'}: ${notes.map((n) => n.note).join('; ')}`).join('\n'))
           .join('\n');
       const modal = openModal({
         title: `Notulen ${dateLabel(f.date)} — ${list.length} project`,
