@@ -217,3 +217,10 @@
 .sdlc-no { color: var(--muted); width: 24px; }
 .sdlc-step.is-backlog { opacity: 0.75; }
 .meeting-project .meeting-title { display: block; }
+
+/* Weekly Meeting: step / activity berjalan */
+.meeting-act { min-width: 210px; }
+.meeting-act__name { margin-bottom: 4px; max-width: 260px; }
+.meeting-act__ctl { display: flex; align-items: center; gap: 4px; }
+.meeting-act__ctl select { min-width: 0; width: 120px; }
+.meeting-act__ctl .num { width: 64px; min-width: 0; }
