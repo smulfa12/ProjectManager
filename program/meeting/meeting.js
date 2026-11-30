@@ -8,6 +8,8 @@ import * as projects from '../../service/project.service.js';
 import * as clients from '../../service/client.service.js';
 import * as master from '../../service/master.service.js';
 import * as members from '../../service/member.service.js';
+import * as activities from '../../service/activity.service.js';
+import * as sdlc from '../../service/sdlc.service.js';
 import { esc, pageHeader, options, emptyState, badge, toast, openModal } from '../../service/ui.service.js';
 import { today, dateLabel, daysUntil } from '../../service/format.service.js';
 import { jiraLink } from '../shared/project-table.js';
@@ -16,6 +18,23 @@ const KEY = 'pm.meeting';
 
 /** Catatan update terakhir (bukan "Dibuat"). */
 const lastNote = (id) => projects.history(id).find((h) => h.action !== 'create' && h.note);
+/**
+ * Activity yang sedang berjalan untuk project: step SDLC aktif (step pertama yang belum selesai),
+ * atau activity To Do / In Progress / Review dengan target terdekat. (Activity SLA tidak termasuk.)
+ */
+function currentActivity(p) {
+  const step = sdlc.progress(p).find((r) => r.activity && !r.done);
+  if (step) return step.activity;
+  return (
+    activities
+      .ofProject(p.id)
+      .filter((a) => !a.id.startsWith('sla-') && master.isActiveWork(a))
+      .sort((a, b) => (a.planEnd || '9').localeCompare(b.planEnd || '9'))[0] || null
+  );
+}
+const actLabel = (a) => sdlc.stepName(a) || a.title;
+const actText = (a) => `${master.activityStatus(a.status).label} ${a.progress || 0}%`;
+
 /** Nomor Jira untuk urutan: "BV-5597" → 5597, tanpa angka → null. */
 const jiraNumber = (p) => {
   const m = /(\d+)/.exec(String(p.jiraNo || ''));
@@ -95,6 +114,19 @@ export default {
         <span class="small"><b>${done}</b> dari ${all.length} project sudah diupdate tanggal ${dateLabel(f.date)}</span>`;
     }
 
+    /** Sel Step / Activity berjalan: status & progress bisa diubah saat meeting. */
+    const actCell = (p) => {
+      const a = currentActivity(p);
+      if (!a) return `<span class="muted small">Belum ada activity · <a href="#/project/detail?id=${esc(p.id)}&tab=timeline" target="_blank" rel="noopener">buat timeline</a></span>`;
+      const late = a.planEnd && a.planEnd < today() && a.status !== 'done';
+      return `
+        <div class="small meeting-act__name" title="${esc(a.title)}"><b>${esc(actLabel(a))}</b> <span class="${late ? 'text-red' : 'muted'}">· s/d ${dateLabel(a.planEnd)}${late ? ' ⚠' : ''}</span></div>
+        <div class="meeting-act__ctl" data-aid="${esc(a.id)}">
+          <select class="input input--sm" data-act-status>${options(master.ACTIVITY_STATUS, a.status, { valueKey: 'key', labelKey: 'label' })}</select>
+          <input class="input input--sm num" type="number" min="0" max="100" step="10" data-act-progress value="${esc(a.progress || 0)}" title="Progress %" /><span class="small muted">%</span>
+        </div>`;
+    };
+
     const lastCell = (p) => {
       const h = lastNote(p.id);
       return h ? `<small class="muted">${dateLabel(h.createdAt.slice(0, 10))}</small><div class="clamp">${esc(h.note)}</div>` : `<span class="muted small">${esc(p.remark || 'Belum ada update')}</span>`;
@@ -112,12 +144,12 @@ export default {
       body.innerHTML = `
         <div class="card card--flush"><div class="table-wrap">
           <table class="table meeting-table">
-            <thead><tr><th class="meeting-project">Project</th><th>PIC MLPT</th><th>Target</th><th>Status</th><th style="width:26%">Update ${dateLabel(f.date)}</th><th style="width:22%">Update terakhir</th><th></th></tr></thead>
+            <thead><tr><th class="meeting-project">Project</th><th>PIC MLPT</th><th>Target</th><th>Status</th><th>Step / Activity berjalan</th><th style="width:24%">Update ${dateLabel(f.date)}</th><th style="width:22%">Update terakhir</th><th></th></tr></thead>
             <tbody>
               ${rows
                 .map((p) => {
                   const grouped = f.sort === 'client';
-                  const head = grouped && p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="7">🏦 ${esc(clients.nameOf(p.clientId))}</td></tr>` : '';
+                  const head = grouped && p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="8">🏦 ${esc(clients.nameOf(p.clientId))}</td></tr>` : '';
                   lastClient = p.clientId;
                   const late = p.target && !master.isClosed(p.status) && daysUntil(p.target) < 0;
                   const done = updatedOn(p.id, f.date);
@@ -130,6 +162,7 @@ export default {
                     <td><input class="input input--sm meeting-pic" data-pic list="pm-meeting-pics" value="${esc(p.picMlpt || '')}" placeholder="PIC MLPT" /></td>
                     <td><input class="input input--sm meeting-target ${late ? 'is-late' : ''}" type="date" data-target value="${esc(p.target || '')}" ${master.canSetTarget(p.status) ? '' : 'disabled'} title="${targetTitle(p.status, late)}" /></td>
                     <td><select class="input input--sm" data-status>${options(master.statusNames(), p.status)}</select></td>
+                    <td class="meeting-act" data-act-cell>${actCell(p)}</td>
                     <td><textarea class="input meeting-note" rows="1" data-note placeholder="Ketik update…" title="Enter = simpan & lanjut · Shift+Enter = baris baru"></textarea></td>
                     <td data-last>${lastCell(p)}</td>
                     <td class="actions"><span data-flag>${done ? badge('✓ diupdate', 'green') : ''}</span></td>
@@ -159,6 +192,7 @@ export default {
         });
       });
       // status / PIC MLPT / target berubah → baris ditandai belum disimpan; Enter di PIC/target = simpan
+      body.querySelectorAll('[data-act-cell]').forEach(bindAct);
       body.querySelectorAll('[data-status],[data-pic],[data-target]').forEach((inp) => {
         const mark = () => {
           const tr = inp.closest('tr');
@@ -172,7 +206,7 @@ export default {
             target.title = targetTitle(status, isLate(target.value, status));
           }
           target.classList.toggle('is-late', isLate(target.value, status));
-          tr.classList.toggle('is-dirty', changes(tr, p).length > 0 || Boolean(tr.querySelector('[data-note]').value.trim()));
+          tr.classList.toggle('is-dirty', changes(tr, p).length > 0 || Boolean(actChange(tr)) || Boolean(tr.querySelector('[data-note]').value.trim()));
         };
         inp.addEventListener('change', mark);
         inp.addEventListener('input', mark);
@@ -184,6 +218,44 @@ export default {
             }
           });
       });
+    }
+
+    /** Pasang listener sel activity: tandai berubah; Done → progress 100; progress > 0 di To Do → In Progress. */
+    function bindAct(cell) {
+      const ctl = cell.querySelector('[data-aid]');
+      if (!ctl) return;
+      const st = ctl.querySelector('[data-act-status]');
+      const pr = ctl.querySelector('[data-act-progress]');
+      const mark = () => {
+        const tr = cell.closest('tr');
+        tr.classList.toggle('is-dirty', changes(tr, projects.get(tr.dataset.pid)).length > 0 || Boolean(actChange(tr)) || Boolean(tr.querySelector('[data-note]').value.trim()));
+      };
+      st.addEventListener('change', () => {
+        if (st.value === 'done') pr.value = 100;
+        mark();
+      });
+      pr.addEventListener('input', () => {
+        if (Number(pr.value) > 0 && ['todo', 'backlog'].includes(st.value)) st.value = 'progress';
+        if (Number(pr.value) >= 100) st.value = 'done';
+        mark();
+      });
+      pr.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveRow(cell.closest('tr'));
+        }
+      });
+    }
+
+    /** Perubahan activity di baris (null bila tidak berubah). */
+    function actChange(tr) {
+      const ctl = tr.querySelector('[data-aid]');
+      if (!ctl) return null;
+      const a = activities.get(ctl.dataset.aid);
+      if (!a) return null;
+      const status = ctl.querySelector('[data-act-status]').value;
+      const progress = Math.max(0, Math.min(100, Math.round(Number(ctl.querySelector('[data-act-progress]').value) || 0)));
+      return status !== a.status || progress !== (Number(a.progress) || 0) ? { a, status, progress } : null;
     }
 
     /** Field yang berubah di satu baris: status, PIC MLPT, target. */
@@ -202,18 +274,33 @@ export default {
       const p = projects.get(tr.dataset.pid);
       const note = tr.querySelector('[data-note]').value.trim();
       const changed = changes(tr, p);
-      if (!note && !changed.length) return false;
+      const act = actChange(tr);
+      if (!note && !changed.length && !act) return false;
       const flag = tr.querySelector('[data-flag]');
       flag.innerHTML = '<span class="muted small">menyimpan…</span>';
       try {
         // perubahan field tercatat otomatis di History (sebelum → sesudah)
         if (changed.length) await projects.save(p.id, { ...p, ...Object.fromEntries(changed) });
+        if (act) {
+          // update activity / step: tanggal aktual memakai tanggal meeting
+          const { a, status, progress: pct } = act;
+          const data = { ...a, status, progress: status === 'done' ? 100 : pct };
+          if (!['todo', 'backlog'].includes(status) && !a.actualStart) data.actualStart = f.date;
+          if (status === 'done' && !a.actualEnd) data.actualEnd = f.date;
+          await activities.save(a.id, data); // Done → step berikutnya otomatis naik ke To Do
+          await projects.logActivityChange(p.id, `Activity ${actLabel(a)}`, actText(a), actText(activities.get(a.id)));
+        }
         if (note) await projects.addNote(p.id, note, { date: f.date });
         tr.querySelector('[data-note]').value = '';
         tr.querySelector('[data-note]').style.height = '';
         tr.classList.remove('is-dirty');
         const fresh = projects.get(p.id);
         tr.querySelector('[data-last]').innerHTML = lastCell(fresh);
+        if (act) {
+          const cell = tr.querySelector('[data-act-cell]');
+          cell.innerHTML = actCell(fresh); // tampilkan step berikutnya bila step selesai
+          bindAct(cell);
+        }
         const t = tr.querySelector('[data-target]');
         t.disabled = !master.canSetTarget(fresh.status);
         t.classList.toggle('is-late', isLate(fresh.target, fresh.status));

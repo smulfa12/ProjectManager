@@ -206,6 +206,10 @@ export async function addNote(id, note, { date = '', updateRemark = true } = {})
 }
 
 /** Boleh edit / hapus history: admin, atau user yang menulis catatan itu. */
+/** Catat perubahan activity / step (mis. dari Weekly Meeting) di History project. */
+export const logActivityChange = (projectId, label, from, to, note = '') =>
+  log(projectId, 'update', [{ field: 'activity', label, from, to }], note);
+
 export const canEditHistory = (h) => auth.isAdmin() || (h.byEmail && h.byEmail === auth.currentUser()?.email);
 
 export async function updateHistory(historyId, { note, date }) {
