@@ -52,7 +52,7 @@ export const COLUMNS = [
   { key: 'clientId', nowrap: true, label: 'Client', value: (p) => clients.nameOf(p.clientId), html: (p) => `<span title="${esc(clients.nameOf(p.clientId))}">${esc(clients.get(p.clientId)?.code || '-')}</span>` },
   { key: 'type', label: 'Tipe' },
   { key: 'jiraNo', nowrap: true, label: 'No Jira', html: (p) => jiraLink(p) },
-  { key: 'title', label: 'Nama Project', html: (p) => `<span class="clamp">${esc(p.title || '-')}</span>` },
+  { key: 'title', label: 'Nama Project', html: (p) => `<a class="clamp project-link" href="#/project/detail?id=${esc(p.id)}" title="Buka detail project">${esc(p.title || p.code || '-')}</a>` },
   { key: 'picMlpt', label: 'PIC MLPT' },
   { key: 'target', nowrap: true, label: 'Target', html: targetCell },
   { key: 'status', label: 'Status', html: statusBadge },
@@ -73,7 +73,7 @@ export const COLUMNS = [
   { key: 'notes', label: 'Notes', html: (p) => `<span class="clamp">${esc(p.notes || '-')}</span>` },
 ];
 
-export const COMPACT = ['code', 'clientId', 'type', 'jiraNo', 'title', 'picMlpt', 'target', 'status', 'priority', 'sla', 'module', 'mandays', 'priceTcv'];
+export const COMPACT = ['clientId', 'type', 'jiraNo', 'title', 'picMlpt', 'target', 'status', 'priority', 'sla', 'module', 'mandays', 'priceTcv'];
 
 const colValue = (c, p) => (c.value ? c.value(p) : p[c.key]);
 const NO_COST_KEYS = ['costType', 'mandays', 'priceTcv', 'revenue', 'grossProfit', 'bast'];

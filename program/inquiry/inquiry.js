@@ -49,7 +49,7 @@ export default {
   title: 'Inquiry Project',
   render(el) {
     const f = loadFilter();
-    const view = { sortKey: 'date', sortDir: -1, keys: COLUMNS.map((c) => c.key) };
+    const view = { sortKey: 'date', sortDir: -1, keys: COLUMNS.map((c) => c.key).filter((k) => k !== 'code') }; // ID Project tidak ditampilkan (klik Nama Project)
     const moduleList = [...new Set([...master.modules(), ...projects.list().map((p) => p.module).filter(Boolean)])].sort();
 
     el.innerHTML = `
