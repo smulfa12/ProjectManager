@@ -56,3 +56,11 @@ body.auth-page .main, body.booting .main { margin-left: 0; }
 }
 .viewas .btn { margin-left: auto; }
 .userbox__version { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: #1e293b; color: #94a3b8; font-size: 10.5px; }
+
+/* Reminder di aplikasi */
+.userbox__top { display: flex; align-items: center; gap: 8px; }
+.userbox__top .userbox__name { flex: 1; min-width: 0; }
+.bell { position: relative; border: 0; background: #1e293b; color: #fff; border-radius: 999px; width: 30px; height: 30px; cursor: pointer; font-size: 14px; flex: none; }
+.bell:hover { background: #334155; }
+.bell__count { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #64748b; color: #fff; font-size: 10.5px; line-height: 18px; font-weight: 700; }
+.bell--unread .bell__count { background: #ef4444; }
