@@ -1,7 +1,7 @@
 /**
- * Menu 6 — Reminder User Activity & Target Daily via Email
- * Preview isi reminder per member, kirim sekarang (Edge Function), draft email,
- * dan log pengiriman. Pengiriman otomatis tiap pagi diatur lewat pg_cron.
+ * Menu 6 — Reminder User Activity & Target Daily
+ * Utama: reminder di aplikasi (pop-up harian + lonceng 🔔, status dibaca tercatat di log).
+ * Opsional: email via Edge Function, draft email & salin teks.
  */
 import * as reminder from '../../service/reminder.service.js';
 import * as members from '../../service/member.service.js';
@@ -9,7 +9,7 @@ import * as master from '../../service/master.service.js';
 import * as store from '../../service/store.service.js';
 import * as auth from '../../service/auth.service.js';
 import { esc, pageHeader, emptyState, badge, toast, confirmDialog, statCard, tabs, bindTabs } from '../../service/ui.service.js';
-import { today, dateLabel, dateTimeLabel, number } from '../../service/format.service.js';
+import { today, toISODate, dateLabel, dateTimeLabel, number } from '../../service/format.service.js';
 import { openActivityForm } from '../activity/activity-form.js';
 
 function list(title, tone, items) {
@@ -54,15 +54,23 @@ function previewCards(rows, cloud) {
 
 function logTable() {
   const logs = reminder.logs();
-  if (!logs.length) return emptyState('📭', 'Belum ada log pengiriman');
-  const tone = { sent: 'green', failed: 'red', skipped: 'gray' };
+  if (!logs.length) return emptyState('📭', 'Belum ada log reminder');
+  const tone = { sent: 'green', read: 'green', failed: 'red', skipped: 'gray' };
+  const label = { read: 'dibaca', sent: 'terkirim', failed: 'gagal', skipped: 'dilewati' };
+  const src = { app: 'Aplikasi', manual: 'Email manual', cron: 'Email otomatis' };
   return `
     <div class="card card--flush"><div class="table-wrap"><table class="table table--compact">
       <thead><tr><th>Waktu</th><th>Member</th><th>Email</th><th>Subjek</th><th>Status</th><th>Sumber</th><th>Keterangan</th></tr></thead>
       <tbody>${logs
-        .map((l) => `<tr><td>${dateTimeLabel(l.createdAt)}</td><td>${esc(members.nameOf(l.memberId))}</td><td>${esc(l.email || '-')}</td><td class="small">${esc(l.subject || '')}</td><td>${badge(l.status, tone[l.status] || 'gray')}</td><td>${esc(l.source || '')}</td><td class="small muted">${esc(l.detail || '')}</td></tr>`)
+        .map((l) => `<tr><td>${dateTimeLabel(l.createdAt)}</td><td>${esc(members.nameOf(l.memberId))}</td><td>${esc(l.email || '-')}</td><td class="small">${esc(l.subject || '')}</td><td>${badge(label[l.status] || l.status, tone[l.status] || 'gray')}</td><td>${esc(src[l.source] || l.source || '')}</td><td class="small muted">${esc(l.detail || '')}</td></tr>`)
         .join('')}</tbody>
     </table></div></div>`;
+}
+
+/** Jumlah member yang sudah menandai reminder aplikasi dibaca hari ini. */
+function readToday() {
+  const t = today();
+  return new Set(reminder.logs().filter((l) => l.source === 'app' && l.status === 'read' && toISODate(new Date(l.createdAt)) === t).map((l) => l.memberId)).size;
 }
 
 export default {
@@ -77,17 +85,18 @@ export default {
     el.innerHTML = `
       ${pageHeader({
         title: 'Reminder Activity & Target Daily',
-        subtitle: 'Email harian ke tiap member: target hari ini, activity terlambat & sedang dikerjakan',
+        subtitle: 'Reminder harian tiap member di aplikasi: target hari ini, activity terlambat & sedang dikerjakan',
         icon: '⏰',
         actions: `<input class="input input--sm" type="date" data-date value="${date}" />${cloud && auth.isAdmin() ? '<button class="btn btn--primary" data-send-all>✉ Kirim ke semua</button>' : ''}`,
       })}
-      <div class="alert ${cfg.enabled ? 'alert--info' : 'alert--warn'}">
-        ${cfg.enabled ? `🔔 Reminder otomatis <b>aktif</b> — dikirim setiap hari kerja pukul <b>${esc(cfg.time)} WIB</b> (pg_cron + Edge Function <code>daily-reminder</code>).` : '🔕 Reminder otomatis <b>dimatikan</b>.'}
-        ${cloud ? '' : ' Mode lokal: pengiriman email butuh Supabase — gunakan "Draft email".'}
-        ${auth.isAdmin() ? ' <a href="#/settings?tab=reminder">Atur reminder →</a>' : ''}
+      <div class="alert alert--info">
+        🔔 <b>Reminder di aplikasi aktif</b> — setiap member melihat pop-up "Reminder hari ini" saat pertama membuka aplikasi tiap hari,
+        dan bisa membukanya lagi lewat lonceng 🔔 di bawah nama. Klik <b>Sudah dibaca</b> tercatat di tab <b>Log reminder</b>.
+        Tanpa email, tanpa layanan luar.
+        <div class="small muted">Email (opsional): ${cfg.enabled ? `otomatis setiap hari kerja pukul ${esc(cfg.time)} WIB bila Edge Function <code>daily-reminder</code> sudah di-deploy` : 'otomatis dimatikan'}${cloud ? '' : ' · mode lokal: gunakan "Draft email"'}${auth.isAdmin() ? ' · <a href="#/settings?tab=reminder">Atur →</a>' : ''}</div>
       </div>
       <div data-stats></div>
-      ${tabs([['preview', '👀 Preview per member'], ['log', '📜 Log pengiriman']], tab)}
+      ${tabs([['preview', '👀 Preview per member'], ['log', '📜 Log reminder']], tab)}
       <div data-body></div>`;
 
     const body = el.querySelector('[data-body]');
@@ -97,7 +106,7 @@ export default {
     const draw = () => {
       rows = reminder.preview(date);
       statsEl.innerHTML = `<div class="stats stats--sm">
-        ${statCard({ label: 'Penerima', value: number(rows.filter((r) => !r.empty && r.member.email).length), hint: `dari ${rows.length} member aktif`, tone: 'blue' })}
+        ${statCard({ label: 'Sudah dibaca hari ini', value: number(readToday()), hint: `dari ${rows.filter((r) => !r.empty).length} member yang punya reminder`, tone: 'blue' })}
         ${statCard({ label: 'Target hari ini', value: number(rows.reduce((s, r) => s + r.today.length, 0)), tone: 'purple' })}
         ${statCard({ label: 'Terlambat', value: number(rows.reduce((s, r) => s + r.overdue.length, 0)), tone: 'red' })}
         ${statCard({ label: 'Sedang dikerjakan', value: number(rows.reduce((s, r) => s + r.progress.length, 0)), tone: 'amber' })}

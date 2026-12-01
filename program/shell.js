@@ -7,6 +7,8 @@ import * as store from '../service/store.service.js';
 import { esc, confirmDialog } from '../service/ui.service.js';
 import { navigate } from '../service/router.service.js';
 import { APP_VERSION } from '../service/version.service.js';
+import * as inapp from '../service/inapp-reminder.service.js';
+import { openReminderPopup } from './shared/reminder-popup.js';
 
 export const MENU = [
   { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard Workload' },
@@ -36,15 +38,35 @@ function renderUser() {
   const me = auth.currentMember();
   box.innerHTML = user
     ? `
-      <div class="userbox__name">${esc(me?.name || user.email)}</div>
+      <div class="userbox__top">
+        <div class="userbox__name">${esc(me?.name || user.email)}</div>
+        ${me ? bell() : ''}
+      </div>
       <div class="userbox__role">${esc(auth.roleLabel())}${store.mode() === 'local' ? ' · Mode lokal' : ''} <span class="userbox__version" title="Versi aplikasi">${APP_VERSION}</span></div>
       ${store.mode() === 'cloud' ? '<button class="btn btn--sm btn--ghost-dark" data-logout>Keluar</button>' : ''}`
     : '';
+  box.querySelector('[data-bell]')?.addEventListener('click', () => openReminderPopup({ onChange: renderUser }));
   box.querySelector('[data-logout]')?.addEventListener('click', async () => {
     if (!(await confirmDialog('Keluar dari aplikasi?', { okText: 'Keluar' }))) return;
     await auth.logout();
     navigate('/login');
   });
+}
+
+/** Lonceng reminder: angka = target hari ini + terlambat (merah bila belum dibaca hari ini). */
+function bell() {
+  const n = inapp.count();
+  const unread = n > 0 && !inapp.readToday();
+  return `<button class="bell ${unread ? 'bell--unread' : ''}" data-bell title="Reminder hari ini" aria-label="Reminder hari ini">🔔${n ? `<span class="bell__count">${n}</span>` : ''}</button>`;
+}
+
+/** Pop-up reminder otomatis sekali sehari (setelah halaman tampil). */
+function autoReminder(path) {
+  if (path === '/login' || !auth.currentUser() || !inapp.shouldAutoShow()) return;
+  inapp.markShown();
+  setTimeout(() => {
+    if (!document.querySelector('.modal--open')) openReminderPopup({ onChange: renderUser });
+  }, 600);
 }
 
 /** Banner saat admin memakai "Lihat sebagai" user lain. */
@@ -88,4 +110,5 @@ export function highlightNav(path) {
   });
   renderUser();
   renderViewAs();
+  autoReminder(path);
 }

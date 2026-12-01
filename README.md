@@ -131,10 +131,31 @@ Relasi: `pm_clients ──< pm_projects ──< pm_activities >── pm_members
 ## ✉️ Reminder email harian (opsional)
 
 Pengiriman email memakai **Supabase Edge Function** + [Resend](https://resend.com) (gratis 3.000 email/bulan).
+Pesan *"Edge Function belum di-deploy"* / *"Failed to send a request to the Edge Function"* di menu Reminder = langkah di bawah belum dilakukan.
+
+**Penyedia email (pilih salah satu, keduanya gratis):**
+
+| Penyedia | Gratis | Syarat | Secret |
+|---|---|---|---|
+| **Brevo** (brevo.com) — disarankan | 300 email/hari | cukup verifikasi **1 alamat pengirim** (klik link di email) | `BREVO_API_KEY` |
+| Resend (resend.com) | 3.000 email/bulan | verifikasi **domain** pengirim (akses DNS) | `RESEND_API_KEY` |
+
+**Cara 1 — lewat dashboard Supabase (tanpa install apa pun):**
+1. **Brevo**: daftar gratis di brevo.com → **Senders, Domains & Dedicated IPs → Senders → Add a sender** (alamat pengirim, mis. Gmail tim) → klik link verifikasi di email →
+   **SMTP & API → API Keys → Generate a new API key** (`xkeysib-...`).
+   *(Atau Resend: resend.com → API Keys, lalu verifikasi domain di Domains.)*
+2. Supabase project **ProjectManager_** → **Edge Functions** → **Deploy a new function** → **Via Editor**.
+   Nama function: `daily-reminder` → hapus isi contoh, paste seluruh isi `service/functions/daily-reminder/index.ts` → **Deploy function**.
+3. Buka function `daily-reminder` → **Details / Settings** → matikan **Enforce JWT verification** (agar bisa dipanggil jadwal otomatis) → Save.
+4. **Edge Functions → Secrets** → tambah: `BREVO_API_KEY` = key Brevo (atau `RESEND_API_KEY`), `MAIL_FROM` = `Project Manager <alamat-pengirim-terverifikasi>`,
+   `CRON_SECRET` = teks acak panjang (untuk jadwal otomatis).
+5. Kembali ke aplikasi → menu Reminder → **Kirim** (uji ke satu member dulu).
+
+**Cara 2 — Supabase CLI:**
 
 ```bash
 supabase functions deploy daily-reminder --no-verify-jwt
-supabase secrets set RESEND_API_KEY=re_xxx MAIL_FROM="Project Manager <pm@domainanda.com>" CRON_SECRET=isi-acak-panjang
+supabase secrets set BREVO_API_KEY=xkeysib-xxx MAIL_FROM="Project Manager <pm@domainanda.com>" CRON_SECRET=isi-acak-panjang
 ```
 
 Lalu aktifkan extension **pg_cron** & **pg_net** (Database → Extensions), isi `<PROJECT_REF>` & `<CRON_SECRET>`

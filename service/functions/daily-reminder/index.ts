@@ -13,8 +13,10 @@
  *   supabase functions deploy daily-reminder --no-verify-jwt
  *   supabase secrets set RESEND_API_KEY=re_xxx MAIL_FROM="Project Manager <pm@domainanda.com>" CRON_SECRET=rahasia-acak
  *
- * Email dikirim memakai Resend (https://resend.com). Ganti fungsi sendEmail()
- * bila ingin memakai penyedia lain (SMTP gateway, SendGrid, Mailgun, dll).
+ * Penyedia email (gratis), dipilih dari secret yang diisi:
+ *   - BREVO_API_KEY  → Brevo (brevo.com): gratis 300 email/hari, cukup verifikasi 1 alamat pengirim
+ *   - RESEND_API_KEY → Resend (resend.com): gratis 3.000 email/bulan, perlu verifikasi domain
+ * MAIL_FROM = "Nama <alamat@pengirim>" (alamat harus sudah diverifikasi di penyedia).
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
 
@@ -48,13 +50,34 @@ async function isAdminCaller(req: Request) {
   return !error && data === true;
 }
 
+/** "Nama <alamat>" → { name, email } */
+function parseFrom(v: string) {
+  const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(v || '');
+  return m ? { name: m[1] || 'Project Manager', email: m[2] } : { name: 'Project Manager', email: (v || '').trim() };
+}
+
 async function sendEmail({ to, cc, subject, html }: { to: string; cc?: string[]; subject: string; html: string }) {
+  const from = env('MAIL_FROM');
+  // Brevo (gratis 300/hari, tanpa verifikasi domain)
+  const brevo = env('BREVO_API_KEY');
+  if (brevo) {
+    const sender = parseFrom(from);
+    if (!sender.email) throw new Error('MAIL_FROM belum diisi (alamat pengirim yang sudah diverifikasi di Brevo)');
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': brevo, 'Content-Type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sender, to: [{ email: to }], ...(cc?.length ? { cc: cc.map((email) => ({ email })) } : {}), subject, htmlContent: html }),
+    });
+    if (!res.ok) throw new Error(`Brevo ${res.status}: ${await res.text()}`);
+    return;
+  }
+  // Resend (gratis 3.000/bulan, perlu verifikasi domain)
   const key = env('RESEND_API_KEY');
-  if (!key) throw new Error('RESEND_API_KEY belum diisi');
+  if (!key) throw new Error('Penyedia email belum diatur: isi secret BREVO_API_KEY atau RESEND_API_KEY');
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env('MAIL_FROM') || 'Project Manager <onboarding@resend.dev>', to: [to], cc, subject, html }),
+    body: JSON.stringify({ from: from || 'Project Manager <onboarding@resend.dev>', to: [to], cc, subject, html }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
 }

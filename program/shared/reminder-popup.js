@@ -1,0 +1,56 @@
+/**
+ * Pop-up "Reminder hari ini" (reminder di aplikasi, pengganti email).
+ */
+import * as inapp from '../../service/inapp-reminder.service.js';
+import * as store from '../../service/store.service.js';
+import { esc, openModal, toast } from '../../service/ui.service.js';
+import { dateLabel, number } from '../../service/format.service.js';
+
+function list(title, tone, items) {
+  if (!items.length) return '';
+  return `
+    <div class="rem-list">
+      <div class="rem-list__head tone-${tone}">${title} <b>${items.length}</b></div>
+      <ul>${items
+        .map((a) => {
+          const p = store.get('projects', a.projectId);
+          return `<li><span>${esc(a.title)}</span><small class="muted">${esc(p?.jiraNo || p?.code || 'Internal')}${p?.title ? ' · ' + esc(p.title) : ''} · target ${dateLabel(a.planEnd)} · ${a.progress || 0}%</small></li>`;
+        })
+        .join('')}</ul>
+    </div>`;
+}
+
+/** Buka pop-up. onChange dipanggil setelah ditandai dibaca (untuk memperbarui badge). */
+export function openReminderPopup({ onChange } = {}) {
+  const r = inapp.mine();
+  if (!r) return toast('Akun Anda belum terdaftar sebagai user — hubungi admin', 'error');
+  inapp.markShown();
+  const read = inapp.readToday();
+  const modal = openModal({
+    title: `🔔 Reminder hari ini — ${dateLabel(r.date)}`,
+    body: `
+      <p>Halo <b>${esc(r.member.name)}</b> 👋
+        ${r.empty ? 'Tidak ada target maupun activity terlambat hari ini. 🎉' : `Target hari ini <b>${r.today.length}</b> activity${r.hours ? ` (± ${number(r.hours)} jam)` : ''}, terlambat <b class="${r.overdue.length ? 'text-red' : ''}">${r.overdue.length}</b>.`}</p>
+      ${list('🎯 Target hari ini', 'blue', r.today)}
+      ${list('⏰ Terlambat', 'red', r.overdue)}
+      ${list('🔄 Sedang dikerjakan', 'amber', r.progress)}
+      <p class="muted small">Mohon update progress & realisasi activity hari ini.</p>
+      <div class="form-actions">
+        <a class="btn btn--ghost mr-auto" href="#/activity?view=kanban" data-go>Buka Activity</a>
+        <button class="btn btn--primary" data-read>${read ? 'Tutup' : '✓ Sudah dibaca'}</button>
+      </div>`,
+  });
+  const done = async () => {
+    modal.close();
+    if (!read) {
+      try {
+        await inapp.markRead();
+      } catch (err) {
+        console.warn('Gagal mencatat reminder dibaca', err);
+      }
+    }
+    onChange?.();
+  };
+  modal.el.querySelector('[data-read]').onclick = done;
+  modal.el.querySelector('[data-go]').onclick = done;
+}
