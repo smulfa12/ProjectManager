@@ -170,11 +170,17 @@ export async function invokeFunction(name, body) {
   const c = await client();
   const { data, error } = await c.functions.invoke(name, { body });
   if (error) {
-    let detail = error.message;
+    const status = error.context?.status;
+    let detail = '';
     try {
-      detail = (await error.context?.json())?.error || detail;
+      detail = (await error.context?.json())?.error || '';
     } catch { /* abaikan */ }
-    throw new Error(detail);
+    // pesan yang menjelaskan penyebab & langkah perbaikan
+    if (error.name === 'FunctionsFetchError' || status === 404)
+      throw new Error(`Edge Function "${name}" belum di-deploy di Supabase (atau tidak bisa dihubungi). Deploy dulu: Supabase → Edge Functions → Deploy new function → "${name}" (lihat README bagian Reminder email).`);
+    if (status === 401 || status === 403) throw new Error(detail || 'Tidak diizinkan: hanya admin yang bisa mengirim reminder.');
+    if (/RESEND_API_KEY/.test(detail)) throw new Error('Secret RESEND_API_KEY belum diisi: Supabase → Edge Functions → Secrets.');
+    throw new Error(detail || error.message);
   }
   return data;
 }

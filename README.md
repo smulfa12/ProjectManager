@@ -131,6 +131,19 @@ Relasi: `pm_clients ──< pm_projects ──< pm_activities >── pm_members
 ## ✉️ Reminder email harian (opsional)
 
 Pengiriman email memakai **Supabase Edge Function** + [Resend](https://resend.com) (gratis 3.000 email/bulan).
+Pesan *"Edge Function belum di-deploy"* / *"Failed to send a request to the Edge Function"* di menu Reminder = langkah di bawah belum dilakukan.
+
+**Cara 1 — lewat dashboard Supabase (tanpa install apa pun):**
+1. Daftar di resend.com → **API Keys** → buat key (`re_...`). Untuk kirim ke alamat mana pun, verifikasi domain pengirim di Resend → **Domains**
+   (tanpa domain terverifikasi, Resend hanya bisa mengirim ke email pemilik akun Resend).
+2. Supabase project **ProjectManager_** → **Edge Functions** → **Deploy a new function** → **Via Editor**.
+   Nama function: `daily-reminder` → hapus isi contoh, paste seluruh isi `service/functions/daily-reminder/index.ts` → **Deploy function**.
+3. Buka function `daily-reminder` → **Details / Settings** → matikan **Enforce JWT verification** (agar bisa dipanggil jadwal otomatis) → Save.
+4. **Edge Functions → Secrets** → tambah: `RESEND_API_KEY` = key Resend, `MAIL_FROM` = `Project Manager <pm@domain-terverifikasi.com>`,
+   `CRON_SECRET` = teks acak panjang (untuk jadwal otomatis).
+5. Kembali ke aplikasi → menu Reminder → **Kirim** (uji ke satu member dulu).
+
+**Cara 2 — Supabase CLI:**
 
 ```bash
 supabase functions deploy daily-reminder --no-verify-jwt
