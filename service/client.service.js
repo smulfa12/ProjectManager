@@ -5,7 +5,7 @@
 import * as store from './store.service.js';
 import * as auth from './auth.service.js';
 import * as master from './master.service.js';
-import * as maintenance from './maintenance.service.js';
+import * as periodSvc from './period.service.js';
 import { today, addDays, inRange } from './format.service.js';
 
 /** Client yang boleh dilihat user ini, urut nama. */
@@ -62,6 +62,10 @@ export async function save(id, input) {
   if (data.contractDate && data.contractEnd && data.contractEnd < data.contractDate) throw new Error('Akhir kontrak tidak boleh sebelum tanggal kontrak');
   const dup = store.find('clients', (c) => c.code === data.code && c.id !== id);
   if (dup) throw new Error(`Client ID ${data.code} sudah dipakai ${dup.name}`);
+  if (id) {
+    const synced = periodSvc.syncCurrent(get(id), data);
+    if (synced) data.periods = synced;
+  }
   return id ? store.update('clients', id, data) : store.add('clients', data);
 }
 
@@ -70,26 +74,20 @@ export async function remove(id) {
   return store.remove('clients', id);
 }
 
-export const updatePricing = (id, patch) => store.update('clients', id, patch);
+export function updatePricing(id, patch) {
+  const synced = periodSvc.syncCurrent(get(id), patch);
+  return store.update('clients', id, synced ? { ...patch, periods: synced } : patch);
+}
 
-/** Periode free mandays: periode PM → 1 tahun dari tanggal kontrak → tahun berjalan. */
 /**
- * Periode pemakaian mandays (free mandays, mandays berbayar, revenue):
- * jangka waktu kontrak (Tanggal Kontrak → Akhir Kontrak) → periode PM → tahun berjalan.
+ * Periode berjalan untuk hitung mandays (free mandays, mandays berbayar, revenue):
+ * periode maintenance yang aktif hari ini (riwayat periode di Detail Client).
  */
 export function period(client) {
-  const k = maintenance.contract(client);
-  if (k && !k.defaultEnd) return { from: k.start, to: k.end, source: 'Periode kontrak' };
-  if (client.pmStart && client.pmEnd) return { from: client.pmStart, to: client.pmEnd, source: 'Periode PM' };
-  if (client.contractDate) {
-    const y = Number(client.contractDate.slice(0, 4));
-    const anniversary = (yy) => `${yy}${client.contractDate.slice(4)}`;
-    let from = anniversary(y);
-    while (addDays(anniversary(Number(from.slice(0, 4)) + 1), -1) < today()) from = anniversary(Number(from.slice(0, 4)) + 1);
-    return { from, to: addDays(anniversary(Number(from.slice(0, 4)) + 1), -1), source: 'Tahun kontrak' };
-  }
-  const y = today().slice(0, 4);
-  return { from: `${y}-01-01`, to: `${y}-12-31`, source: 'Tahun berjalan' };
+  const list = periodSvc.periods(client);
+  const cur = periodSvc.current(client);
+  const no = list.findIndex((p) => p.id === cur.id) + 1;
+  return { from: cur.start, to: cur.end, graceEnd: cur.graceEnd, source: list.length > 1 ? `Periode ${no}` : 'Periode kontrak', period: cur };
 }
 
 /**
@@ -104,11 +102,14 @@ export function monitoring(client) {
   const active = projects.filter((p) => !isCancel(p));
   const inPeriod = active.filter((p) => inRange(p.date || p.createdAt?.slice(0, 10), range));
   const sum = (rows, f) => rows.reduce((s, p) => s + (Number(p[f]) || 0), 0);
-  const free = inPeriod.filter((p) => p.costType === 'Free Mandays');
+  // free mandays: alokasi per periode (sisa periode lama dipakai dulu selama masa grace)
+  const alloc = periodSvc.allocation(client);
+  const use = periodSvc.usage(client, range.period, alloc);
+  const free = use.items.map((x) => ({ ...x.project, allocated: x.md, over: x.over }));
   const waived = inPeriod.filter((p) => p.costType === 'Waived');
   const billable = inPeriod.filter((p) => p.costType === 'Cost');
-  const freeUsed = sum(free, 'mandays');
-  const quota = Number(client.freeMandays) || 0;
+  const freeUsed = use.used;
+  const quota = use.quota;
   const t = today();
   return {
     range,
@@ -122,6 +123,7 @@ export function monitoring(client) {
     freeRemaining: quota - freeUsed,
     freePct: quota ? (freeUsed / quota) * 100 : freeUsed ? 100 : 0,
     freeProjects: free,
+    grace: periodSvc.graceBalances(client, alloc), // sisa free mandays periode lama yang masih bisa dipakai
     waivedMandays: sum(waived, 'mandays'),
     waivedProjects: waived,
     billableMandays: sum(billable, 'mandays'),

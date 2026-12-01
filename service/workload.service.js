@@ -35,7 +35,7 @@ export function build({ from, to, clientId = '', type = '', team = '' }) {
   // Tidak dihitung bila filter tipe tiket aktif (maintenance bukan tiket).
   const maintRange = { from: from || '0000-01-01', to: to || '9999-12-31' };
   const maintByClient = new Map(
-    type ? [] : clients.list().filter((c) => !clientId || c.id === clientId).map((c) => [c.id, maintenance.recognized(c, maintRange)]).filter(([, v]) => v > 0)
+    type ? [] : clients.list().filter((c) => !clientId || c.id === clientId).map((c) => [c.id, maintenance.recognizedAll(c, maintRange)]).filter(([, v]) => v > 0)
   );
   maintByClient.forEach((_, id) => {
     if (!byClient.some((g) => g.key === id)) byClient.push({ key: id, label: clients.nameOf(id), rows: [], ...projects.summary([]) });

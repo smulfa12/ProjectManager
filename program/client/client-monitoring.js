@@ -43,6 +43,7 @@ function overview(list) {
                 const ms = maintenance.summary(c);
                 return ms.hasContract && ms.tcv ? `<div class="row-between small"><span>Maintenance ${ms.year}</span><b>${rupiahShort(ms.yearAmount)} · ${ms.status}</b></div>` : '';
               })()}
+              ${m.grace.map((g) => `<div class="row-between small text-amber"><span>⏳ Grace periode lalu</span><b>sisa ${number(g.remaining)} MD s/d ${dateLabel(g.period.graceEnd)}</b></div>`).join('')}
               <div class="row-between small"><span>Waived</span><b>${number(m.waivedMandays)} MD · ${m.waivedProjects.length} project</b></div>
               <div class="row-between small muted"><span>Sisa free ${number(m.freeRemaining)} MD</span><span>${m.range.source}: s/d ${dateLabel(m.range.to)}${left !== null && left >= 0 && left <= 30 ? ` <span class="text-amber">(${left} hari lagi)</span>` : ''}</span></div>
             </div>

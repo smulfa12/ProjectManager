@@ -27,7 +27,7 @@ export function openClientForm({ id = '', onSaved } = {}) {
           <label class="field span-4"><span>Catatan</span><textarea class="input" name="notes" rows="2">${esc(c.notes || '')}</textarea></label>
         </div>
         <fieldset>
-          <legend>💼 Kontrak Maintenance</legend>
+          <legend>💼 Kontrak Maintenance — periode berjalan</legend>
           <div class="form-grid">
             <label class="field"><span>Tanggal Kontrak (mulai)</span><input class="input" type="date" name="contractDate" value="${esc(c.contractDate || '')}" /></label>
             <label class="field"><span>Akhir Kontrak</span><input class="input" type="date" name="contractEnd" value="${esc(c.contractEnd || '')}" /></label>
@@ -45,7 +45,7 @@ export function openClientForm({ id = '', onSaved } = {}) {
           <div class="row gap-sm"><button type="button" class="btn btn--ghost btn--sm" data-pic-add>+ Tambah PIC</button>
             <span class="muted small">Daftar ini muncul sebagai pilihan PIC Bank saat input / edit project client ini.</span></div>
         </fieldset>
-        <p class="muted small">Mandays (free & berbayar) dihitung per <b>jangka waktu kontrak</b> (Tanggal Kontrak → Akhir Kontrak) dan langsung terpotong sejak tiket dicatat — kecuali tiket Cancel.
+        <p class="muted small">Isian kontrak & free mandays di atas = <b>periode berjalan</b>. Untuk periode berikutnya pakai <b>+ Periode baru</b> di Detail Client (riwayat periode lama tetap tersimpan).<br>Mandays (free & berbayar) dihitung per <b>jangka waktu kontrak</b> (Tanggal Kontrak → Akhir Kontrak) dan langsung terpotong sejak tiket dicatat — kecuali tiket Cancel.
           Bila Akhir Kontrak kosong: per Periode PM, lalu per tahun kontrak / tahun berjalan.</p>
         <div class="form-actions">
           <button type="button" class="btn btn--ghost" data-cancel>Batal</button>
