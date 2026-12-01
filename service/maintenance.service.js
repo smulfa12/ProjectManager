@@ -10,6 +10,7 @@
 import * as store from './store.service.js';
 import * as auth from './auth.service.js';
 import { today, addDays, addYears, diffDays } from './format.service.js';
+import * as periodSvc from './period.service.js';
 
 const MONTH_DAYS = 365.25 / 12;
 
@@ -76,8 +77,9 @@ export function summary(c, year = Number(today().slice(0, 4))) {
     tcvAuto: !Number(c.maintenanceTcv),
     monthly: total / k.months,
     year,
-    yearAmount: recognized(c, yearRange),
-    ytd: recognized(c, { from: yearRange.from, to: t < yearRange.to ? t : yearRange.to }),
+    // client nyata: jumlah semua periode (riwayat + berjalan) di tahun tsb
+    yearAmount: c.id ? recognizedAll(c, yearRange) : recognized(c, yearRange),
+    ytd: c.id ? recognizedAll(c, { from: yearRange.from, to: t < yearRange.to ? t : yearRange.to }) : recognized(c, { from: yearRange.from, to: t < yearRange.to ? t : yearRange.to }),
     toDate,
     remaining: total - toDate,
     progress: total ? (toDate / total) * 100 : 0,
@@ -86,13 +88,28 @@ export function summary(c, year = Number(today().slice(0, 4))) {
   };
 }
 
+/** Periode maintenance → bentuk kontrak untuk perhitungan amortisasi. */
+const asContract = (per) => ({ contractDate: per.start, contractEnd: per.end, maintenancePrice: per.maintenancePrice, maintenanceTcv: per.maintenanceTcv });
+
+/** Pengakuan maintenance semua periode (riwayat + berjalan) pada rentang {from, to}. */
+export function recognizedAll(c, range) {
+  return periodSvc.periods(c).reduce((s, per) => s + recognized(asContract(per), range), 0);
+}
+
+/** Jadwal amortisasi semua periode digabung per tahun. */
+export function scheduleAll(c) {
+  const out = {};
+  periodSvc.periods(c).forEach((per) => schedule(asContract(per)).forEach((r) => (out[r.year] = (out[r.year] || 0) + r.amount)));
+  return Object.entries(out).map(([year, amount]) => ({ year: Number(year), amount })).sort((a, b) => a.year - b.year);
+}
+
 /** Total pengakuan maintenance per tahun untuk client yang boleh dilihat. {year: amount} */
 export function byYear(clientId = '') {
   const allowed = new Set(auth.allowedClientIds());
   const out = {};
   store
     .filter('clients', (c) => allowed.has(c.id) && (!clientId || c.id === clientId))
-    .forEach((c) => schedule(c).forEach((r) => (out[r.year] = (out[r.year] || 0) + r.amount)));
+    .forEach((c) => scheduleAll(c).forEach((r) => (out[r.year] = (out[r.year] || 0) + r.amount)));
   return out;
 }
 
@@ -103,6 +120,6 @@ export function byMonth(year, clientId = '') {
   return Array.from({ length: 12 }, (_, m) => {
     const from = `${year}-${String(m + 1).padStart(2, '0')}-01`;
     const to = addDays(m === 11 ? `${year + 1}-01-01` : `${year}-${String(m + 2).padStart(2, '0')}-01`, -1);
-    return clients.reduce((s, c) => s + recognized(c, { from, to }), 0);
+    return clients.reduce((s, c) => s + recognizedAll(c, { from, to }), 0);
   });
 }

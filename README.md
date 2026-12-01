@@ -35,6 +35,12 @@ PIC Bank, PIC MLPT, Start, Target, Selesai Aktual, Status, Remark, Notes.
 > **Maintenance client**: TCV kontrak = harga per tahun × lama kontrak (bulan) ÷ 12 (atau diisi manual);
 > amortisasi = TCV ÷ total hari kontrak × hari kontrak dalam periode.
 
+### Periode Maintenance & Free Mandays (riwayat)
+- Detail Client → **📅 Periode Maintenance**: riwayat periode per client (mulai–selesai, **grace period**, kuota free mandays, harga & TCV maintenance, catatan). **+ Periode baru** setelah periode berjalan selesai (usulan tanggal & kuota dari periode terakhir).
+- Pemakaian free mandays dialokasikan per tiket: selama **masa grace**, tiket memakai sisa kuota periode lama dulu; setelah grace lewat, sisa kuota **hangus**. Status periode: Akan datang / Aktif / Masa grace / Selesai.
+- Pemakaian free mandays bisa **difilter per periode**; amortisasi maintenance & History Trend menjumlahkan semua periode.
+- Migrasi: `service/database/011_periode_maintenance.sql`.
+
 ### PRL: Prioritas & SLA
 - Tipe **PRL** punya **Prioritas** (Critical / High / Medium / Low — atur di Setting → Master Data) dan **Waktu Lapor**.
 - SLA diatur **per client per prioritas** (menu **⏱️ Setting SLA**, juga di Monitoring Client → SLA PRL), dibedakan **Solusi Sementara** dan **Solusi Permanen**; satuan jam (24/7), hari kerja, atau hari kalender.
