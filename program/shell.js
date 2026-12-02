@@ -21,7 +21,6 @@ export const MENU = [
   { path: '/sdlc', section: 'sdlc', icon: '🧭', label: 'Setting SDLC', admin: true },
   { path: '/trend', section: 'trend', icon: '📈', label: 'History Trend' },
   { path: '/report', section: 'report', icon: '📑', label: 'Laporan' },
-  { path: '/my-report', section: 'myreport', icon: '🧾', label: 'Laporan Aktivitas' },
   { path: '/reminder', section: 'reminder', icon: '⏰', label: 'Reminder', admin: true },
   { path: '/settings', section: 'settings', icon: '⚙️', label: 'Setting', admin: true },
 ];

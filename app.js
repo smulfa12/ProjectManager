@@ -35,14 +35,15 @@ import sdlcSetting from './program/sdlc/sdlc-setting.js';
 import trend from './program/trend/trend.js';
 // Laporan Excel
 import report from './program/report/report.js';
-// Laporan Aktivitas per user (inquiry aktivitas)
-import activityReport from './program/activity-report/activity-report.js';
 // 6. Reminder email
 import reminder from './program/reminder/reminder.js';
 // 7. Setting
 import settings from './program/settings/settings.js';
 
-const MODULES = [login, dashboard, inquiry, projectList, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, slaSetting, sdlcSetting, trend, report, activityReport, reminder, settings];
+// alamat lama menu Laporan Aktivitas → tab di menu Laporan
+const oldActivityReport = { path: '/my-report', title: 'Laporan', render: () => location.replace('#/report?tab=aktivitas') };
+
+const MODULES = [login, dashboard, inquiry, projectList, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, slaSetting, sdlcSetting, trend, report, oldActivityReport, reminder, settings];
 
 setupShell();
 
