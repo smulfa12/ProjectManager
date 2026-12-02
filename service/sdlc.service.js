@@ -9,11 +9,17 @@
  *  - "Generate timeline" membuat 1 activity per step berurutan (durasi hari kerja) mulai dari
  *    Start project (PRL: waktu lapor), di-assign ke member project dengan tim yang sama
  *    (fallback PIC MLPT). Activity ber-id "sdlc-<project>-<n>" → tampil di Gantt, Kanban & reminder.
+ *  - Durasi step:
+ *      CR  → Development, SIT & UAT mengikuti rincian mandays project (tab Mandays), step lain dari setting.
+ *      PRL → menyesuaikan SLA: step s/d "Solusi Sementara" selesai ≤ batas SLA sementara,
+ *            step berikutnya s/d "Solusi Permanen" selesai ≤ batas SLA permanen
+ *            (durasi setting dipakai sebagai perbandingan); step sesudahnya memakai durasi setting.
  */
 import * as store from './store.service.js';
 import * as master from './master.service.js';
 import * as sla from './sla.service.js';
-import { today, addDays, addWorkdays, nextWorkday, workDays } from './format.service.js';
+import * as mandays from './mandays.service.js';
+import { today, addDays, addWorkdays, nextWorkday, workDays, toISODate } from './format.service.js';
 
 export const CATEGORIES = [
   { key: 'CR', label: 'CR / Project', icon: '🛠️' },
@@ -128,6 +134,54 @@ export function plan(p) {
   });
 }
 
+/* ---------- PRL: jadwal menyesuaikan SLA ---------- */
+
+const dueDate = (iso) => (iso ? toISODate(new Date(iso)) : '');
+
+/** Kelompok step PRL yang dibatasi SLA: [{ from, to, due, kind }]. */
+export function slaGroups(p, list = stepsFor(p)) {
+  if (category(p) !== 'PRL') return [];
+  const groups = [];
+  const temp = dueDate(p.slaTempDue);
+  const perm = dueDate(p.slaPermDue);
+  const iTemp = list.findIndex((s) => /sementara|workaround/i.test(s.name));
+  const iPerm = list.findIndex((s) => /permanen/i.test(s.name));
+  let from = 0;
+  if (temp && iTemp >= 0) {
+    groups.push({ from: 0, to: iTemp, due: temp, kind: 'SLA sementara' });
+    from = iTemp + 1;
+  }
+  if (perm && iPerm >= from) groups.push({ from, to: iPerm, due: perm, kind: 'SLA permanen' });
+  return groups;
+}
+
+/**
+ * Bagi hari kerja dari start s/d due ke beberapa step secara proporsional (bobot = durasi setting).
+ * Bila jendelanya sempit (mis. SLA dalam jam), beberapa step bisa jatuh di hari yang sama.
+ * null bila batas sudah lewat (step memakai durasi normal).
+ */
+function fitWindow(start, due, weights) {
+  const days = [];
+  for (let d = nextWorkday(start); d <= due && days.length < 400; d = nextWorkday(addDays(d, 1))) days.push(d);
+  if (!days.length) return null;
+  const total = weights.reduce((a, b) => a + b, 0) || 1;
+  let cum = 0;
+  let prevEnd = -1;
+  return weights.map((w) => {
+    cum += w;
+    const s = Math.min(prevEnd + 1, days.length - 1);
+    const e = Math.max(s, Math.ceil((cum / total) * days.length) - 1);
+    prevEnd = e;
+    return { planStart: days[s], planEnd: days[e] };
+  });
+}
+
+/** Keterangan sumber durasi untuk kartu SDLC. */
+export function durationSource(p) {
+  if (category(p) === 'PRL') return slaGroups(p).length ? 'sla' : '';
+  return Object.keys(mandays.stepDays(p, stepsFor(p))).length ? 'mandays' : '';
+}
+
 /** Durasi step (hari kerja): durasi rencana yang sudah ada (menghargai edit manual), atau dari setting. */
 const durationOf = (a, s) => (a?.planStart && a?.planEnd ? workDays(a.planStart, a.planEnd) : 0) || Number(s.days) || 1;
 
@@ -149,10 +203,14 @@ export async function generate(p, { reset = false } = {}) {
   let nextNo = existing.reduce((m, a) => Math.max(m, Number(a.id.slice(PREFIX(p.id).length)) || 0), 0) + 1;
   let cursor = startOf(p);
   let queued = false; // sudah ada step yang menjadi To Do / berjalan?
+  const mdDays = category(p) === 'CR' ? mandays.stepDays(p, list) : {}; // CR: Dev/SIT/UAT dari mandays
+  const groups = slaGroups(p, list); // PRL: jendela SLA
+  const alloc = {};
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
     const before = findStep(existing, s.name);
-    const dur = durationOf(before, s);
+    // durasi mandays dipakai saat membuat step baru / hitung ulang (jadwal yang sudah ada tidak diubah saat sinkron)
+    const dur = mdDays[i] && (reset || !before) ? mdDays[i] : durationOf(before, s);
     const done = before?.status === 'done';
     const started = before && (before.actualStart || ['progress', 'review'].includes(before.status));
     let planStart;
@@ -167,8 +225,21 @@ export async function generate(p, { reset = false } = {}) {
       planStart = before.actualStart;
       planEnd = addWorkdays(planStart, dur);
     } else {
-      planStart = nextWorkday(cursor);
-      planEnd = addWorkdays(planStart, dur);
+      // PRL: bagi sisa jendela SLA ke step-step dalam kelompoknya
+      const g = groups.find((x) => i >= x.from && i <= x.to);
+      if (g && !(i in alloc)) {
+        const idx = [];
+        for (let j = i; j <= g.to; j++) idx.push(j);
+        const fit = fitWindow(cursor, g.due, idx.map((j) => Number(list[j].days) || 1));
+        if (fit) idx.forEach((j, k) => (alloc[j] = fit[k]));
+      }
+      if (alloc[i]) {
+        planStart = alloc[i].planStart;
+        planEnd = alloc[i].planEnd;
+      } else {
+        planStart = nextWorkday(cursor);
+        planEnd = addWorkdays(planStart, dur);
+      }
     }
     // langkah berikutnya mulai sehari setelah step ini selesai (aktual bila sudah selesai)
     const endForNext = done && reset ? before.actualEnd || before.planEnd : planEnd;
