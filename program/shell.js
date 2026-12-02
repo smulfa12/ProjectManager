@@ -11,18 +11,18 @@ import * as inapp from '../service/inapp-reminder.service.js';
 import { openReminderPopup } from './shared/reminder-popup.js';
 
 export const MENU = [
-  { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard Workload' },
-  { path: '/inquiry', section: 'inquiry', icon: '🔎', label: 'Inquiry Project' },
-  { path: '/project', section: 'project', icon: '📁', label: 'List Project' },
-  { path: '/meeting', section: 'meeting', icon: '📝', label: 'Weekly Meeting' },
-  { path: '/activity', section: 'activity', icon: '🗓️', label: 'Activity Member' },
-  { path: '/client', section: 'client', icon: '🏦', label: 'Monitoring Client' },
-  { path: '/sla', section: 'sla', icon: '⏱️', label: 'Setting SLA', admin: true },
-  { path: '/sdlc', section: 'sdlc', icon: '🧭', label: 'Setting SDLC', admin: true },
-  { path: '/trend', section: 'trend', icon: '📈', label: 'History Trend' },
-  { path: '/report', section: 'report', icon: '📑', label: 'Laporan' },
-  { path: '/reminder', section: 'reminder', icon: '⏰', label: 'Reminder', admin: true },
-  { path: '/settings', section: 'settings', icon: '⚙️', label: 'Setting', admin: true },
+  { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard Workload', group: 'Utama' },
+  { path: '/inquiry', section: 'inquiry', icon: '🔎', label: 'Inquiry Project', group: 'Project' },
+  { path: '/project', section: 'project', icon: '📁', label: 'List Project', group: 'Project' },
+  { path: '/meeting', section: 'meeting', icon: '📝', label: 'Weekly Meeting', group: 'Project' },
+  { path: '/activity', section: 'activity', icon: '🗓️', label: 'Activity Member', group: 'Project' },
+  { path: '/client', section: 'client', icon: '🏦', label: 'Monitoring Client', group: 'Client' },
+  { path: '/trend', section: 'trend', icon: '📈', label: 'History Trend', group: 'Laporan' },
+  { path: '/report', section: 'report', icon: '📑', label: 'Laporan', group: 'Laporan' },
+  { path: '/sla', section: 'sla', icon: '⏱️', label: 'Setting SLA', admin: true, group: 'Pengaturan' },
+  { path: '/sdlc', section: 'sdlc', icon: '🧭', label: 'Setting SDLC', admin: true, group: 'Pengaturan' },
+  { path: '/reminder', section: 'reminder', icon: '⏰', label: 'Reminder', admin: true, group: 'Pengaturan' },
+  { path: '/settings', section: 'settings', icon: '⚙️', label: 'Setting', admin: true, group: 'Pengaturan' },
 ];
 
 /** Hanya admin yang boleh membuka halaman Setting. */
@@ -93,7 +93,8 @@ function renderViewAs() {
 /** Pasang sidebar sekali di awal. */
 export function setupShell() {
   const nav = document.querySelector('[data-nav]');
-  nav.innerHTML = MENU.map((m) => `<a href="#${m.path}" data-section="${m.section}"><span class="nav__icon">${m.icon}</span><span>${m.label}</span></a>`).join('');
+  // menu dikelompokkan: judul kelompok + item
+  nav.innerHTML = MENU.map((m, i) => `${m.group !== MENU[i - 1]?.group ? `<div class="nav__group" data-group="${m.group}">${m.group}</div>` : ''}<a href="#${m.path}" data-section="${m.section}" data-in="${m.group}"><span class="nav__icon">${m.icon}</span><span>${m.label}</span></a>`).join('');
   document.querySelector('[data-menu-toggle]')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
   document.querySelector('[data-nav-backdrop]')?.addEventListener('click', () => document.body.classList.remove('nav-open'));
 }
@@ -107,6 +108,10 @@ export function highlightNav(path) {
     const item = MENU.find((m) => m.section === a.dataset.section);
     a.classList.toggle('on', a.dataset.section === active);
     a.classList.toggle('hidden', Boolean(item.admin) && !auth.isAdmin());
+  });
+  // sembunyikan judul kelompok bila semua menunya tersembunyi (mis. Pengaturan untuk non-admin)
+  document.querySelectorAll('[data-nav] [data-group]').forEach((g) => {
+    g.classList.toggle('hidden', !document.querySelector(`[data-nav] a[data-in="${g.dataset.group}"]:not(.hidden)`));
   });
   renderUser();
   renderViewAs();

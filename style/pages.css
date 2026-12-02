@@ -1,5 +1,5 @@
 /* ===== Login ===== */
-.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: linear-gradient(135deg, #0f172a, #1e3a8a); }
+.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 15% 10%, #98bdff 0%, transparent 45%), linear-gradient(135deg, #7da0fa, #4b49ac); }
 .login__card { width: min(400px, 100%); padding: 28px; }
 .login__brand { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
 .login__brand h1 { font-size: 20px; }
@@ -61,11 +61,11 @@
 .gantt__months, .gantt__days { position: relative; height: 24px; }
 .gantt__months > div { position: absolute; top: 0; height: 24px; padding: 4px 6px; font-size: 11px; font-weight: 700; border-left: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
 .gantt__day { position: absolute; top: 0; height: 24px; font-size: 10.5px; color: var(--muted); text-align: center; line-height: 24px; border-left: 1px solid var(--line); }
-.gantt__day.is-weekend { background: #eef2f7; }
-.gantt__day.is-today { background: var(--red); color: #fff; font-weight: 700; }
+.gantt__day.is-weekend { background: #f1f4fb; }
+.gantt__day.is-today { background: var(--coral); color: #fff; font-weight: 700; }
 .gantt__row, .gantt__group { display: flex; border-bottom: 1px solid var(--line); }
 .gantt__row { cursor: pointer; }
-.gantt__row:hover .gantt__label, .gantt__row:hover .gantt__track { background: #f8fbff; }
+.gantt__row:hover .gantt__label, .gantt__row:hover .gantt__track { background: #f3f7ff; }
 .gantt__track { position: relative; flex: none; background: var(--surface); }
 .gantt__track--group { background: var(--surface-2); }
 .gantt__shade span { position: absolute; top: 0; bottom: 0; background: rgba(148, 163, 184, 0.12); }
