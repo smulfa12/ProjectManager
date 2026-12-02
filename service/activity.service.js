@@ -8,12 +8,48 @@ import * as master from './master.service.js';
 import * as sdlc from './sdlc.service.js';
 import { today, workDays } from './format.service.js';
 
-/** Activity yang boleh dilihat: project-nya boleh diakses, atau activity internal. */
+/* ---------- Lingkup activity: Project · Maintenance bank (client) · Internal ---------- */
+
+/** Awalan nilai pilihan "Maintenance <bank>" di dropdown (mnt:<clientId>). */
+export const MNT = 'mnt:';
+
+/** Activity maintenance: tanpa project, terhubung ke client (bank). */
+export const isMaintenance = (a) => !a.projectId && Boolean(a.clientId);
+
+/** Client activity: dari project-nya, atau client maintenance. */
+export const clientOf = (a) => (a.projectId ? store.get('projects', a.projectId)?.clientId || '' : a.clientId || '');
+
+/** Kunci lingkup untuk dropdown / filter / pengelompokan: id project, mnt:<clientId>, atau '' (internal). */
+export const scopeKey = (a) => a.projectId || (a.clientId ? MNT + a.clientId : '');
+
+/** Label singkat lingkup: kode project, "Maintenance BNU", atau "Internal". */
+export function scopeCode(a) {
+  if (a.projectId) return store.get('projects', a.projectId)?.code || '-';
+  if (a.clientId) return `Maintenance ${store.get('clients', a.clientId)?.code || ''}`.trim();
+  return 'Internal';
+}
+
+/** Label panjang lingkup: "KODE Judul", "🛠 Maintenance BNU — Nama Bank", atau "Internal / tanpa project". */
+export function scopeLabel(a) {
+  if (a.projectId) {
+    const p = store.get('projects', a.projectId);
+    return p ? `${p.code}${p.title ? ' ' + p.title : ''}` : '-';
+  }
+  if (a.clientId) {
+    const c = store.get('clients', a.clientId);
+    return `🛠 Maintenance ${c?.code || ''}${c?.name && c.name !== c.code ? ' — ' + c.name : ''}`;
+  }
+  return 'Internal / tanpa project';
+}
+
+/** Activity yang boleh dilihat: project/client-nya boleh diakses, atau activity internal. */
 export function list() {
   const allowed = new Set(auth.allowedClientIds());
   const me = auth.currentMember();
   return store
     .filter('activities', (a) => {
+      // activity maintenance bank: sesuai client yang di-handle
+      if (isMaintenance(a)) return allowed.has(a.clientId);
       // activity internal (tanpa project): hanya admin & pemiliknya
       if (!a.projectId) return auth.isAdmin() || (me && a.memberId === me.id);
       const p = store.get('projects', a.projectId);
@@ -42,8 +78,12 @@ export function slip(a) {
 
 function clean(input) {
   const progress = Math.max(0, Math.min(100, Number(input.progress) || 0));
+  // pilihan "Maintenance <bank>" dikirim sebagai mnt:<clientId>
+  const scope = String(input.projectId || '');
+  const mnt = scope.startsWith(MNT);
   return {
-    projectId: input.projectId || '',
+    projectId: mnt ? '' : scope,
+    clientId: mnt ? scope.slice(MNT.length) : scope ? '' : input.clientId || '',
     memberId: input.memberId || '',
     title: String(input.title || '').trim(),
     description: String(input.description || '').trim(),

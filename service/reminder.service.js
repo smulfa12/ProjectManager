@@ -35,10 +35,7 @@ export function preview(date = today()) {
     .map((m) => forMember(m, date));
 }
 
-const projectLabel = (a) => {
-  const p = store.get('projects', a.projectId);
-  return p ? `${p.code}${p.title ? ' ' + p.title : ''}` : 'Internal';
-};
+const projectLabel = (a) => (a.projectId || a.clientId ? activities.scopeLabel(a).replace('🛠 ', '') : 'Internal');
 
 /** Teks email polos (untuk mailto & salin). */
 export function plainText(r) {

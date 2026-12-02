@@ -87,8 +87,10 @@ type Row = Record<string, any>;
 function buildEmail(member: Row, items: { today: Row[]; overdue: Row[]; progress: Row[] }, ctx: { projects: Map<string, Row>; clients: Map<string, Row>; date: string; appUrl: string }) {
   const label = (a: Row) => {
     const p = ctx.projects.get(a.project_id);
-    const c = p ? ctx.clients.get(p.client_id) : null;
-    return `${esc(a.title)}<br><span style="color:#6b7280;font-size:12px">${esc(p?.code || 'Internal')}${c ? ' · ' + esc(c.name) : ''}</span>`;
+    // activity maintenance bank: tanpa project, terhubung ke client
+    const c = p ? ctx.clients.get(p.client_id) : a.client_id ? ctx.clients.get(a.client_id) : null;
+    const code = p?.code || (c ? `Maintenance ${c.code || ''}`.trim() : 'Internal');
+    return `${esc(a.title)}<br><span style="color:#6b7280;font-size:12px">${esc(code)}${c ? ' · ' + esc(c.name) : ''}</span>`;
   };
   const table = (title: string, color: string, rows: Row[]) =>
     rows.length
@@ -132,7 +134,7 @@ Deno.serve(async (req) => {
     // Backlog belum masuk antrian kerja → tidak diingatkan
     db.from('pm_activities').select('*').not('status', 'in', '(done,backlog)'),
     db.from('pm_projects').select('id, code, title, client_id'),
-    db.from('pm_clients').select('id, name'),
+    db.from('pm_clients').select('id, code, name'),
     db.from('pm_settings').select('key, value').eq('key', 'pm.reminder'),
   ]);
   const err = members.error || activities.error || projects.error || clients.error || settings.error;

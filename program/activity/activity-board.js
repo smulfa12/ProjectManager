@@ -20,15 +20,16 @@ const VIEW_KEY = 'pm.activity.view';
 
 const projectLabel = (a) => {
   const p = projects.get(a.projectId);
-  return p ? `${p.code} · ${clients.nameOf(p.clientId)}` : 'Internal';
+  if (p) return `${p.code} · ${clients.nameOf(p.clientId)}`;
+  return activities.isMaintenance(a) ? `🛠 ${activities.scopeCode(a)}` : 'Internal';
 };
 
 function filtered(f) {
   const t = today();
   return activities.list().filter((a) => {
     if (f.memberId && a.memberId !== f.memberId) return false;
-    if (f.projectId && a.projectId !== f.projectId) return false;
-    if (f.clientId && projects.get(a.projectId)?.clientId !== f.clientId) return false;
+    if (f.projectId && activities.scopeKey(a) !== f.projectId) return false;
+    if (f.clientId && activities.clientOf(a) !== f.clientId) return false;
     // pisah timeline CR / PRL (activity internal tanpa project hanya di "Semua")
     if (f.cat) {
       const p = projects.get(a.projectId);
@@ -45,7 +46,7 @@ function filtered(f) {
 function groupsOf(items, by, cat = '') {
   const map = new Map();
   items.forEach((a) => {
-    const key = by === 'project' ? a.projectId || '' : by === 'step' ? sdlc.stepName(a) || '~' : a.memberId || '';
+    const key = by === 'project' ? activities.scopeKey(a) : by === 'step' ? sdlc.stepName(a) || '~' : a.memberId || '';
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(a);
   });
@@ -57,7 +58,8 @@ function groupsOf(items, by, cat = '') {
       }
       if (by === 'project') {
         const p = projects.get(key);
-        return { label: p ? `${p.code} ${p.title || ''}` : 'Internal / tanpa project', sub: p ? clients.nameOf(p.clientId) : '', icon: '<span class="group-icon">📁</span>', items: list };
+        const mnt = key.startsWith(activities.MNT);
+        return { label: activities.scopeLabel(list[0]), sub: p ? clients.nameOf(p.clientId) : '', icon: `<span class="group-icon">${mnt ? '🛠' : '📁'}</span>`, items: list };
       }
       const m = members.get(key);
       return { label: m?.name || 'Belum di-assign', sub: m?.team || '', icon: members.avatar(m, 26), items: list };
@@ -120,7 +122,9 @@ export default {
           <input class="input input--sm input--search" data-q placeholder="Cari activity…" />
           <select class="input input--sm" data-f="memberId">${options(members.visible(), f.memberId, { valueKey: 'id', labelKey: 'name', empty: 'Semua member' })}</select>
           <select class="input input--sm" data-f="clientId">${options(clients.list(), '', { valueKey: 'id', labelKey: 'name', empty: 'Semua client' })}</select>
-          <select class="input input--sm" data-f="projectId">${options(projects.list(), f.projectId, { valueKey: 'id', labelKey: (p) => `${p.code} ${p.title || ''}`, empty: 'Semua project' })}</select>
+          <select class="input input--sm" data-f="projectId"><option value="">Semua project</option>
+            <optgroup label="🛠 Maintenance bank">${clients.list().filter((c) => auth.canClient(c.id)).map((c) => `<option value="${activities.MNT}${esc(c.id)}" ${f.projectId === activities.MNT + c.id ? 'selected' : ''}>Maintenance ${esc(c.code)}</option>`).join('')}</optgroup>
+            <optgroup label="📁 Project">${options(projects.list(), f.projectId, { valueKey: 'id', labelKey: (p) => `${p.code} ${p.title || ''}` })}</optgroup></select>
         </div>
       </div>
       <div class="toolbar">
@@ -172,7 +176,7 @@ export default {
         const kItems = f.scope === 'open' ? base : items;
         kanbanBoard(box, {
           items: kItems,
-          meta: (a) => esc(projects.get(a.projectId)?.code || 'Internal'),
+          meta: (a) => esc(activities.scopeCode(a)),
           onOpen: open,
           onMove: async (id, status) => {
             await attempt(() => activities.move(id, status), `Dipindah ke ${master.activityStatus(status).label}`);

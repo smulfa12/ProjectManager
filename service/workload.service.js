@@ -27,7 +27,8 @@ function group(rows, keyOf, labelOf) {
 export function build({ from, to, clientId = '', type = '', team = '' }) {
   const rows = projects.list().filter((p) => inRange(projectDate(p), { from, to }) && (!clientId || p.clientId === clientId) && (!type || p.type === type));
   const projectIds = new Set(rows.map((p) => p.id));
-  const acts = activities.list().filter((a) => (a.projectId ? projectIds.has(a.projectId) : !clientId && !type));
+  // activity maintenance bank ikut client-nya; activity internal hanya tanpa filter client/tipe
+  const acts = activities.list().filter((a) => (a.projectId ? projectIds.has(a.projectId) : activities.isMaintenance(a) ? !type && (!clientId || a.clientId === clientId) : !clientId && !type));
 
   const byClient = group(rows, (p) => p.clientId, (k) => clients.nameOf(k));
 

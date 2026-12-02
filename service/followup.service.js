@@ -78,7 +78,7 @@ export function forMember(m) {
     .forEach((a) => {
       const d = a.planEnd ? diffDays(t, a.planEnd) : null;
       const p = projects.get(a.projectId);
-      const base = { kind: 'activity', id: a.id, href: '#/activity?view=table', code: p?.code || 'Internal', jira: p?.jiraNo || '', target: a.planEnd, title: a.title, client: p ? clients.nameOf(p.clientId) : '-', status: master.activityStatus(a.status).label };
+      const base = { kind: 'activity', id: a.id, href: '#/activity?view=table', code: activities.scopeCode(a), jira: p?.jiraNo || '', target: a.planEnd, title: a.title, client: activities.clientOf(a) ? clients.nameOf(activities.clientOf(a)) : '-', status: master.activityStatus(a.status).label };
       // hanya target yang sudah lewat, hari ini, atau hari kerja berikutnya
       if (d === null || a.planEnd > nextDay) return;
       const started = a.status !== 'todo';
