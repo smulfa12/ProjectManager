@@ -141,6 +141,9 @@ function sdlcCard(p) {
             : '<button class="btn btn--primary btn--sm" data-sdlc="create">⚙️ Buat timeline SDLC</button>'}
         </div>
       </div>
+      ${cat === 'PRL' ? `<div class="row gap-sm temp-toggle"><span class="small"><b>Solusi sementara:</b></span>
+        <div class="chips"><button class="chip ${sla.noTempSolution(p) ? '' : 'chip--on'}" data-temp-sol="">Ada</button><button class="chip ${sla.noTempSolution(p) ? 'chip--on' : ''}" data-temp-sol="Tidak">Tidak ada</button></div>
+        <span class="muted small">${sla.noTempSolution(p) ? 'Langsung solusi permanen — step & SLA solusi sementara tidak dipakai.' : 'Step & SLA solusi sementara dipakai.'}</span></div>` : ''}
       <ol class="sdlc-steps">
         ${rows
           .map((r) => {
@@ -342,6 +345,19 @@ function tabTimeline(el, p, redraw) {
         toast(`Timeline SDLC: ${res.created} dibuat, ${res.updated} diperbarui${res.removed ? `, ${res.removed} dihapus` : ''}`);
         redraw();
       }
+    })
+  );
+  // PRL: ada / tidak ada solusi sementara → simpan, lalu sesuaikan timeline yang sudah ada
+  el.querySelectorAll('[data-temp-sol]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const value = b.dataset.tempSol;
+      if ((p.tempSolution === 'Tidak' ? 'Tidak' : '') === value) return;
+      const ok = await attempt(async () => {
+        await projects.save(p.id, { ...projects.get(p.id), tempSolution: value });
+        if (sdlc.stepActivities(p.id).length) await sdlc.generate(projects.get(p.id), { reset: true });
+        return true;
+      }, value === 'Tidak' ? 'Tanpa solusi sementara — timeline disesuaikan' : 'Solusi sementara dipakai — timeline disesuaikan');
+      if (ok) redraw();
     })
   );
   el.querySelectorAll('[data-open-step]').forEach((li) => li.addEventListener('click', () => openActivityForm({ id: li.dataset.openStep, onSaved: redraw })));

@@ -27,7 +27,7 @@ export const TABLES = {
       'id', 'code', 'systemId', 'title', 'type', 'clientId', 'jiraNo', 'module', 'crNo', 'outstanding', 'date',
       'costType', 'mandays', 'priceTcv', 'revenue', 'grossProfit', 'bast', 'bastDate', 'picBank', 'picMlpt',
       'startDate', 'target', 'endDate', 'status', 'remark', 'notes', 'members', 'createdBy',
-      'priority', 'reportedAt', 'slaTempDue', 'slaPermDue', 'tempDoneAt', 'permDoneAt', 'mandaysDetail', 'createdAt', 'updatedAt',
+      'priority', 'reportedAt', 'slaTempDue', 'slaPermDue', 'tempDoneAt', 'permDoneAt', 'tempSolution', 'mandaysDetail', 'createdAt', 'updatedAt',
     ],
   },
   history: {
