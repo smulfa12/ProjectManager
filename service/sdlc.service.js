@@ -1,6 +1,9 @@
 /**
- * SDLC Service — tahapan (step) SDLC untuk CR dan PRL, berlaku umum (bukan per client).
- * Diatur di menu Setting SDLC; disimpan di pm_settings 'pm.sdlc'.
+ * SDLC Service — tahapan (step) SDLC untuk CR dan PRL.
+ * Diatur di menu Setting SDLC:
+ *   - SDLC umum (semua client)       → pm_settings 'pm.sdlc'          { CR: [...], PRL: [...] }
+ *   - SDLC khusus client (opsional) → pm_settings 'pm.sdlc.clients'  { [clientId]: { CR?: [...], PRL?: [...] } }
+ *     Client tanpa SDLC khusus memakai SDLC umum.
  *
  *  - Kategori tiket: PRL (tipe ber-SLA, default PRL) atau CR (tipe lainnya).
  *  - "Generate timeline" membuat 1 activity per step berurutan (durasi hari kerja) mulai dari
@@ -40,8 +43,42 @@ export const DEFAULT = {
 };
 
 export const all = () => ({ ...DEFAULT, ...store.setting('pm.sdlc', {}) });
-export const steps = (cat) => all()[cat] || [];
 export const save = (cat, list) => master.save('pm.sdlc', { ...store.setting('pm.sdlc', {}), [cat]: list });
+
+/* ---------- SDLC khusus client ---------- */
+
+const CLIENT_KEY = 'pm.sdlc.clients';
+const clientMap = () => store.setting(CLIENT_KEY, {}) || {};
+
+/** Step khusus client untuk kategori (null bila memakai SDLC umum). */
+export function clientSteps(clientId, cat) {
+  const list = clientId ? clientMap()[clientId]?.[cat] : null;
+  return Array.isArray(list) && list.length ? list : null;
+}
+export const hasCustom = (clientId, cat) => Boolean(clientSteps(clientId, cat));
+/** Id client yang punya SDLC khusus (minimal satu kategori). */
+export const customClientIds = () => Object.keys(clientMap()).filter((id) => CATEGORIES.some((c) => hasCustom(id, c.key)));
+
+/** Simpan step khusus client; list null = hapus (kembali ke SDLC umum). */
+export function saveClient(clientId, cat, list) {
+  const map = { ...clientMap() };
+  const cur = { ...(map[clientId] || {}) };
+  if (list && list.length) cur[cat] = list;
+  else delete cur[cat];
+  if (Object.keys(cur).length) map[clientId] = cur;
+  else delete map[clientId];
+  return master.save(CLIENT_KEY, map);
+}
+
+/** Step SDLC: khusus client bila ada, selain itu SDLC umum. */
+export const steps = (cat, clientId = '') => clientSteps(clientId, cat) || all()[cat] || [];
+/** Step SDLC yang berlaku untuk project (kategori & client-nya). */
+export const stepsFor = (p) => steps(category(p), p?.clientId);
+/** Nama semua step (umum + khusus client) berurutan — untuk mengurutkan pengelompokan per step. */
+export function allStepNames(cat) {
+  const lists = [all()[cat] || [], ...Object.values(clientMap()).map((c) => c?.[cat] || [])];
+  return [...new Set(lists.flat().map((s) => s.name))];
+}
 
 /** Kategori SDLC project: PRL (tipe ber-SLA) atau CR. */
 export const category = (p) => (sla.applies(p) ? 'PRL' : 'CR');
@@ -54,7 +91,7 @@ export const stepName = (a) => (isStepActivity(a) ? (/^\[([^\]]+)\]/.exec(a.titl
 /** Activity step SDLC milik project (urut sesuai step di setting, step lain di akhir). */
 export function stepActivities(pid) {
   const p = store.get('projects', pid);
-  const order = p ? steps(category(p)).map((s) => s.name.toLowerCase()) : [];
+  const order = p ? stepsFor(p).map((s) => s.name.toLowerCase()) : [];
   const rank = (a) => {
     const i = order.indexOf(stepName(a).toLowerCase());
     return i < 0 ? 999 : i;
@@ -83,7 +120,7 @@ function memberFor(p, step) {
 /** Rencana jadwal default (berurutan, hari kerja). */
 export function plan(p) {
   let cursor = startOf(p);
-  return steps(category(p)).map((s, i) => {
+  return stepsFor(p).map((s, i) => {
     const planStart = nextWorkday(cursor);
     const planEnd = addWorkdays(planStart, Number(s.days) || 1);
     cursor = addDays(planEnd, 1);
@@ -106,7 +143,7 @@ const durationOf = (a, s) => (a?.planStart && a?.planEnd ? workDays(a.planStart,
  * Step yang sudah tidak ada di setting dihapus bila belum dikerjakan.
  */
 export async function generate(p, { reset = false } = {}) {
-  const list = steps(category(p));
+  const list = stepsFor(p);
   const existing = stepActivities(p.id);
   const res = { created: 0, updated: 0, removed: 0 };
   let nextNo = existing.reduce((m, a) => Math.max(m, Number(a.id.slice(PREFIX(p.id).length)) || 0), 0) + 1;
@@ -183,7 +220,7 @@ export async function promoteNext(projectId) {
 /** Status step: step aktif = step pertama yang belum selesai. */
 export function progress(p) {
   const acts = stepActivities(p.id);
-  const list = steps(category(p));
+  const list = stepsFor(p);
   const current = list.map((s) => findStep(acts, s.name)).find((a) => a && a.status !== 'done');
   return list.map((s, i) => {
     const a = findStep(acts, s.name);

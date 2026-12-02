@@ -130,7 +130,7 @@ function sdlcCard(p) {
   return `
     <section class="card">
       <div class="card__head">
-        <h3>${meta.icon} Tahapan SDLC ${esc(meta.label)} <span class="muted small">${has ? `${doneN}/${rows.length} step selesai` : `${rows.length} step`}</span></h3>
+        <h3>${meta.icon} Tahapan SDLC ${esc(meta.label)}${sdlc.hasCustom(p.clientId, cat) ? ` <span class="badge tone-purple" title="Memakai step SDLC khusus client (Setting SDLC)">khusus ${esc(clients.get(p.clientId)?.code || 'client')}</span>` : ''} <span class="muted small">${has ? `${doneN}/${rows.length} step selesai` : `${rows.length} step`}</span></h3>
         <div class="row gap-sm">
           ${has
             ? `<button class="btn btn--ghost btn--sm" data-sdlc="sync" title="Tambah step baru / sesuaikan nama step tanpa mengubah jadwal">↻ Sinkron step</button>
