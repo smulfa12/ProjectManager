@@ -166,6 +166,17 @@ export async function save(id, input, note = '') {
   return row;
 }
 
+/** Ubah total mandays project (dari revisi mandays) + hitung ulang TCV, Revenue & GP. */
+export async function setMandays(id, total, note = '') {
+  const p = get(id);
+  if (!p) throw new Error('Project tidak ditemukan');
+  if (master.isNoCost(p.type)) return p;
+  const calc = p.costType ? calculate({ clientId: p.clientId, mandays: total, costType: p.costType }) : {};
+  const patch = { ...p, mandays: total };
+  if (p.costType) Object.assign(patch, { priceTcv: calc.priceTcv, revenue: calc.revenue, grossProfit: calc.grossProfit });
+  return save(id, patch, note);
+}
+
 export async function remove(id) {
   // activity & history ikut terhapus (database: on delete cascade)
   store.filter('activities', (a) => a.projectId === id).forEach((a) => store.remove('activities', a.id).catch(() => {}));
