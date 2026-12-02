@@ -66,7 +66,7 @@ function groupsOf(items, by, cat = '') {
     })
     .sort((a, b) => {
       if (by !== 'step') return a.label.localeCompare(b.label);
-      const order = (cat === 'PRL' ? [...sdlc.steps('PRL'), ...sdlc.steps('CR')] : [...sdlc.steps('CR'), ...sdlc.steps('PRL')]).map((s) => s.name);
+      const order = cat === 'PRL' ? [...sdlc.allStepNames('PRL'), ...sdlc.allStepNames('CR')] : [...sdlc.allStepNames('CR'), ...sdlc.allStepNames('PRL')];
       const rank = (g) => (g.order === '~' ? 999 : order.indexOf(g.order) < 0 ? 998 : order.indexOf(g.order));
       return rank(a) - rank(b);
     });
