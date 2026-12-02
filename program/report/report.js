@@ -2,11 +2,13 @@
  * Menu — Laporan (Excel)
  *  1. Laporan Progress Project & PRL
  *  2. Laporan SLA
+ *  3. Tab Laporan Aktivitas (per user) — lihat program/activity-report
  * Data mengikuti client yang di-handle user & filter di halaman ini.
  */
 import * as report from '../../service/report.service.js';
 import * as clients from '../../service/client.service.js';
-import { pageHeader, options, toast, esc, openModal } from '../../service/ui.service.js';
+import { pageHeader, options, toast, esc, openModal, tabs, bindTabs } from '../../service/ui.service.js';
+import { renderActivityReport } from '../activity-report/activity-report.js';
 import { number, periodRange } from '../../service/format.service.js';
 
 const KEY = 'pm.report';
@@ -104,7 +106,26 @@ export default {
   path: '/report',
   title: 'Laporan',
   autoRefresh: false,
-  render(el) {
+  render(el, params = {}) {
+    const tab = params.tab === 'aktivitas' ? 'aktivitas' : 'excel';
+    el.innerHTML = `
+      ${pageHeader({ title: 'Laporan', subtitle: 'Laporan Excel & laporan aktivitas per user', icon: '📑' })}
+      ${tabs([['excel', '📑 Laporan Excel'], ['aktivitas', '🧾 Laporan Aktivitas']], tab)}
+      <div data-tab-body></div>`;
+    const box = el.querySelector('[data-tab-body]');
+    const show = (t) => {
+      history.replaceState(null, '', `#/report${t === 'aktivitas' ? '?tab=aktivitas' : ''}`);
+      if (t === 'aktivitas') renderActivityReport(box, params);
+      else renderExcel(box);
+    };
+    bindTabs(el, show);
+    show(tab);
+  },
+};
+
+/** Tab Laporan Excel: Progress Project & PRL, SLA. */
+function renderExcel(el) {
+  {
     let saved = {};
     try {
       saved = JSON.parse(sessionStorage.getItem(KEY)) || {};
@@ -113,7 +134,6 @@ export default {
     const f = { clientId: '', from: year.from, to: year.to, scope: '', ...saved };
 
     el.innerHTML = `
-      ${pageHeader({ title: 'Laporan', subtitle: 'Generate laporan dalam bentuk Excel (.xlsx)', icon: '📑' })}
       <form class="card meeting-bar" data-filter>
         <label class="field"><span>Client</span><select class="input input--sm" name="clientId">${options(clients.list(), f.clientId, { valueKey: 'id', labelKey: 'name', empty: 'Semua client' })}</select></label>
         <label class="field"><span>Periode dari</span><input class="input input--sm" type="date" name="from" value="${esc(f.from)}" /></label>
@@ -183,5 +203,5 @@ export default {
     );
     showCols();
     refresh();
-  },
-};
+  }
+}

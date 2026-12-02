@@ -1,12 +1,12 @@
 /**
- * Menu — Laporan Aktivitas (inquiry aktivitas user)
+ * Laporan → tab Laporan Aktivitas (inquiry aktivitas user)
  * Rangkuman project / PRL milik user: mulai, submit (selesai SIT), selesai,
  * dan status sampai SIT (PRL: SLA · CR: timeline). Admin bisa memilih user mana saja.
  */
 import * as report from '../../service/activity-report.service.js';
 import * as auth from '../../service/auth.service.js';
 import * as clients from '../../service/client.service.js';
-import { esc, pageHeader, emptyState, badge, statCard, periodFilter, toast } from '../../service/ui.service.js';
+import { esc, emptyState, badge, statCard, periodFilter, toast } from '../../service/ui.service.js';
 import { dateLabel, number, today } from '../../service/format.service.js';
 import { downloadExcel } from '../../service/export.service.js';
 import { jiraLink } from '../shared/project-table.js';
@@ -54,10 +54,9 @@ function table(rows, showRole) {
     </table></div></div>`;
 }
 
-export default {
-  path: '/my-report',
-  title: 'Laporan Aktivitas',
-  render(el, params = {}) {
+/** Isi tab "Laporan Aktivitas" di menu Laporan. */
+export function renderActivityReport(el, params = {}) {
+  {
     const admin = auth.isAdmin();
     const list = report.selectableMembers();
     const me = auth.currentMember();
@@ -65,17 +64,15 @@ export default {
     if (!admin) f.memberId = me?.id || '';
 
     if (!admin && !me) {
-      el.innerHTML = `${pageHeader({ title: 'Laporan Aktivitas', icon: '🧾' })}${emptyState('👤', 'Akun Anda belum terdaftar sebagai user', 'Hubungi admin untuk didaftarkan di Setting → User & Client.')}`;
+      el.innerHTML = `${emptyState('👤', 'Akun Anda belum terdaftar sebagai user', 'Hubungi admin untuk didaftarkan di Setting → User & Client.')}`;
       return;
     }
 
     el.innerHTML = `
-      ${pageHeader({
-        title: 'Laporan Aktivitas',
-        subtitle: 'Rangkuman project & PRL per user: mulai, submit (selesai SIT), selesai, dan status sampai SIT',
-        icon: '🧾',
-        actions: '<button class="btn btn--primary" data-export>⬇ Export Excel</button>',
-      })}
+      <div class="row gap-sm" style="margin-bottom:12px">
+        <p class="muted small grow" style="margin:0">Rangkuman project & PRL per user: mulai, submit (selesai SIT), selesai, dan status sampai SIT.</p>
+        <button class="btn btn--primary" data-export>⬇ Export Excel</button>
+      </div>
       <div class="card filter-card">
         <div class="form-grid form-grid--6">
           <label class="field span-2"><span>User</span>${
@@ -123,5 +120,5 @@ export default {
         toast(err.message, 'error');
       }
     });
-  },
-};
+  }
+}
