@@ -6,6 +6,8 @@ import * as activities from '../../service/activity.service.js';
 import * as projects from '../../service/project.service.js';
 import * as members from '../../service/member.service.js';
 import * as master from '../../service/master.service.js';
+import * as clients from '../../service/client.service.js';
+import * as auth from '../../service/auth.service.js';
 import { esc, openModal, options, toast, formData, confirmDialog } from '../../service/ui.service.js';
 import { today, addDays, workDays } from '../../service/format.service.js';
 
@@ -13,9 +15,19 @@ export function openActivityForm({ id = '', preset = {}, onSaved } = {}) {
   const a = id ? activities.get(id) : { status: 'backlog', priority: 'medium', progress: 0, planStart: today(), planEnd: addDays(today(), 2), ...preset };
   // hanya project yang belum selesai; project activity yang sedang diedit tetap muncul
   const projectList = projects.list().filter((p) => !master.isClosed(p.status) || p.id === a.projectId);
-  const memberOpts = (projectId) => {
-    const p = projects.get(projectId);
-    const list = p ? members.handlersOf(p.clientId) : members.visible();
+  // Maintenance per bank: semua client yang di-handle user (client activity yang sedang diedit tetap muncul)
+  const clientList = clients.list().filter((c) => (c.active !== false && auth.canClient(c.id)) || c.id === a.clientId);
+  const scope = activities.scopeKey(a);
+  const scopeOpts = () => {
+    const opt = (value, label) => `<option value="${esc(value)}" ${value === scope ? 'selected' : ''}>${esc(label)}</option>`;
+    return `${opt('', 'Internal / tanpa project')}
+      <optgroup label="🛠 Maintenance bank">${clientList.map((c) => opt(activities.MNT + c.id, `Maintenance ${c.code}${c.name && c.name !== c.code ? ' — ' + c.name : ''}`)).join('')}</optgroup>
+      <optgroup label="📁 Project berjalan">${projectList.map((p) => opt(p.id, `${p.code} — ${p.title || p.type}`)).join('')}</optgroup>`;
+  };
+  const clientOfScope = (value) => (String(value || '').startsWith(activities.MNT) ? value.slice(activities.MNT.length) : projects.get(value)?.clientId || '');
+  const memberOpts = (value) => {
+    const cid = clientOfScope(value);
+    const list = cid ? members.handlersOf(cid) : members.visible();
     // pastikan member yang sedang terpilih tetap ada di daftar
     const current = a.memberId && !list.some((m) => m.id === a.memberId) ? [members.get(a.memberId)].filter(Boolean) : [];
     return options([...list, ...current], a.memberId, { valueKey: 'id', labelKey: (m) => `${m.name}${m.team ? ' · ' + m.team : ''}`, empty: '— Belum di-assign —' });
@@ -28,8 +40,8 @@ export function openActivityForm({ id = '', preset = {}, onSaved } = {}) {
       <form class="form" data-form>
         <div class="form-grid">
           <label class="field span-2"><span>Judul activity *</span><input class="input" name="title" required value="${esc(a.title || '')}" /></label>
-          <label class="field"><span>Project</span><select class="input" name="projectId">${options(projectList, a.projectId, { valueKey: 'id', labelKey: (p) => `${p.code} — ${p.title || p.type}`, empty: 'Internal / tanpa project' })}</select></label>
-          <label class="field"><span>Member</span><select class="input" name="memberId" data-member>${memberOpts(a.projectId)}</select></label>
+          <label class="field"><span>Project / Maintenance</span><select class="input" name="projectId">${scopeOpts()}</select></label>
+          <label class="field"><span>Member</span><select class="input" name="memberId" data-member>${memberOpts(scope)}</select></label>
           <label class="field span-4"><span>Deskripsi</span><textarea class="input" name="description" rows="2">${esc(a.description || '')}</textarea></label>
         </div>
         <fieldset>

@@ -3,6 +3,7 @@
  */
 import * as inapp from '../../service/inapp-reminder.service.js';
 import * as store from '../../service/store.service.js';
+import * as activities from '../../service/activity.service.js';
 import { esc, openModal, toast } from '../../service/ui.service.js';
 import { dateLabel, number } from '../../service/format.service.js';
 
@@ -14,7 +15,7 @@ function list(title, tone, items) {
       <ul>${items
         .map((a) => {
           const p = store.get('projects', a.projectId);
-          return `<li><span>${esc(a.title)}</span><small class="muted">${esc(p?.jiraNo || p?.code || 'Internal')}${p?.title ? ' · ' + esc(p.title) : ''} · target ${dateLabel(a.planEnd)} · ${a.progress || 0}%</small></li>`;
+          return `<li><span>${esc(a.title)}</span><small class="muted">${esc(p?.jiraNo || p?.code || activities.scopeCode(a))}${p?.title ? ' · ' + esc(p.title) : ''} · target ${dateLabel(a.planEnd)} · ${a.progress || 0}%</small></li>`;
         })
         .join('')}</ul>
     </div>`;

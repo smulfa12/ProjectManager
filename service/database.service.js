@@ -36,7 +36,7 @@ export const TABLES = {
   },
   activities: {
     table: 'pm_activities',
-    columns: ['id', 'projectId', 'memberId', 'title', 'description', 'planStart', 'planEnd', 'actualStart', 'actualEnd', 'planHours', 'progress', 'status', 'priority', 'createdAt', 'updatedAt'],
+    columns: ['id', 'projectId', 'clientId', 'memberId', 'title', 'description', 'planStart', 'planEnd', 'actualStart', 'actualEnd', 'planHours', 'progress', 'status', 'priority', 'createdAt', 'updatedAt'],
   },
   reminderLogs: {
     table: 'pm_reminder_logs',

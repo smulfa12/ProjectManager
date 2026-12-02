@@ -4,6 +4,7 @@
  * Opsional: email via Edge Function, draft email & salin teks.
  */
 import * as reminder from '../../service/reminder.service.js';
+import * as activities from '../../service/activity.service.js';
 import * as members from '../../service/member.service.js';
 import * as master from '../../service/master.service.js';
 import * as store from '../../service/store.service.js';
@@ -20,7 +21,7 @@ function list(title, tone, items) {
       <ul>${items
         .map((a) => {
           const p = store.get('projects', a.projectId);
-          return `<li data-open="${esc(a.id)}"><span>${esc(a.title)}</span><small class="muted">${esc(p?.code || 'Internal')} · ${dateLabel(a.planStart)} – ${dateLabel(a.planEnd)} · ${a.progress || 0}%</small></li>`;
+          return `<li data-open="${esc(a.id)}"><span>${esc(a.title)}</span><small class="muted">${esc(p?.code || activities.scopeCode(a))} · ${dateLabel(a.planStart)} – ${dateLabel(a.planEnd)} · ${a.progress || 0}%</small></li>`;
         })
         .join('')}</ul>
     </div>`;
