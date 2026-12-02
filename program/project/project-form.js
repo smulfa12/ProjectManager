@@ -81,7 +81,7 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
     </div>`;
 
   const modal = openModal({
-    title: id ? `Edit Project ${p.code}` : 'Project Baru',
+    title: id ? `Edit Project ${p.jiraNo || p.code}` : 'Project Baru',
     wide: true,
     body: `
       <form class="form" data-form>

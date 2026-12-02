@@ -386,7 +386,8 @@ export default {
     const st = master.statusOf(p.status);
     el.innerHTML = `
       ${pageHeader({
-        title: `${p.code}${p.title ? ' — ' + p.title : ''}`,
+        // judul memakai No Jira (Uniq ID bila Jira kosong)
+        title: `${p.jiraNo || p.code}${p.title ? ' — ' + p.title : ''}`,
         subtitle: `${clients.nameOf(p.clientId)} · ${p.type || '-'} · ${number(p.mandays)} MD`,
         back: '#/project',
         actions: `
