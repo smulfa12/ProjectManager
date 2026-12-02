@@ -62,7 +62,10 @@ export function openActivityForm({ id = '', preset = {}, onSaved } = {}) {
             <label class="field"><span>Prioritas</span><select class="input" name="priority">${options(master.PRIORITIES, a.priority, { valueKey: 'key', labelKey: 'label' })}</select></label>
             <label class="field span-4"><span>Progress: <b data-pct>${a.progress || 0}%</b></span><input type="range" min="0" max="100" step="5" name="progress" value="${a.progress || 0}" /></label>
           </div>
-          <p class="muted small">Tanggal aktual terisi otomatis saat status berubah (In Progress → mulai, Done → selesai).</p>
+          <div class="row gap-sm">
+            <button type="button" class="btn btn--ghost btn--sm" data-same-target title="Isi Mulai & Selesai aktual = tanggal target, status Done">📋 Realtime = Target</button>
+            <p class="muted small grow" style="margin:0">Tanggal aktual terisi otomatis saat status berubah (In Progress → mulai, Done → selesai).</p>
+          </div>
         </fieldset>
         <div class="form-actions">
           ${id ? '<button type="button" class="btn btn--danger-ghost mr-auto" data-del>Hapus</button>' : ''}
@@ -92,6 +95,16 @@ export function openActivityForm({ id = '', preset = {}, onSaved } = {}) {
       form.querySelector('[data-pct]').textContent = '100%';
     }
   });
+  // isi tanggal realtime sama dengan tanggal target (selesai sesuai rencana)
+  form.querySelector('[data-same-target]').onclick = () => {
+    if (!form.planStart.value || !form.planEnd.value) return toast('Isi dulu tanggal target Mulai & Selesai', 'error');
+    form.actualStart.value = form.planStart.value;
+    form.actualEnd.value = form.planEnd.value;
+    form.status.value = 'done';
+    form.progress.value = 100;
+    form.querySelector('[data-pct]').textContent = '100%';
+    toast('Tanggal realtime = target, status Done — klik Simpan');
+  };
   form.querySelector('[data-cancel]').onclick = modal.close;
 
   form.querySelector('[data-del]')?.addEventListener('click', async () => {

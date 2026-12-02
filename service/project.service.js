@@ -39,6 +39,7 @@ export const FIELDS = {
   reportedAt: 'Waktu Lapor',
   tempDoneAt: 'Solusi Sementara selesai',
   permDoneAt: 'Solusi Permanen selesai',
+  tempSolution: 'Solusi Sementara', // PRL: 'Ada' (default) / 'Tidak'
 };
 
 const DATETIME = ['reportedAt', 'tempDoneAt', 'permDoneAt'];

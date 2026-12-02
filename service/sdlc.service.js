@@ -79,7 +79,13 @@ export function saveClient(clientId, cat, list) {
 /** Step SDLC: khusus client bila ada, selain itu SDLC umum. */
 export const steps = (cat, clientId = '') => clientSteps(clientId, cat) || all()[cat] || [];
 /** Step SDLC yang berlaku untuk project (kategori & client-nya). */
-export const stepsFor = (p) => steps(category(p), p?.clientId);
+export const stepsFor = (p) => {
+  const list = steps(category(p), p?.clientId);
+  // PRL tanpa solusi sementara: step "Solusi Sementara" tidak dipakai
+  return category(p) === 'PRL' && sla.noTempSolution(p) ? list.filter((s) => !isTempStep(s)) : list;
+};
+/** Step solusi sementara (workaround) pada SDLC PRL. */
+export const isTempStep = (s) => /sementara|workaround/i.test(s?.name || '');
 /** Nama semua step (umum + khusus client) berurutan — untuk mengurutkan pengelompokan per step. */
 export function allStepNames(cat) {
   const lists = [all()[cat] || [], ...Object.values(clientMap()).map((c) => c?.[cat] || [])];
@@ -144,7 +150,7 @@ export function slaGroups(p, list = stepsFor(p)) {
   const groups = [];
   const temp = dueDate(p.slaTempDue);
   const perm = dueDate(p.slaPermDue);
-  const iTemp = list.findIndex((s) => /sementara|workaround/i.test(s.name));
+  const iTemp = list.findIndex(isTempStep);
   const iPerm = list.findIndex((s) => /permanen/i.test(s.name));
   let from = 0;
   if (temp && iTemp >= 0) {

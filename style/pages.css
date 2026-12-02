@@ -227,3 +227,6 @@
 
 /* Setting SDLC: daftar step umum (baca saja) untuk client tanpa SDLC khusus */
 .sdlc-inherit { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
+
+/* Timeline PRL: pilihan ada / tidak ada solusi sementara */
+.temp-toggle { margin: 4px 0 10px; flex-wrap: wrap; }

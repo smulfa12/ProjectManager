@@ -121,6 +121,8 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
             ${field('Prioritas', `<select class="input" name="priority">${options(master.prlPriorities(), p.priority, { empty: '— Pilih prioritas —' })}</select>`)}
             ${field('Waktu Lapor', dt('reportedAt', p.reportedAt))}
             <div class="field span-2"><span>&nbsp;</span><p class="small muted" data-sla-rule></p></div>
+            ${field('Solusi Sementara', `<select class="input" name="tempSolution">${options([{ v: '', l: 'Ada' }, { v: 'Tidak', l: 'Tidak ada (langsung permanen)' }], p.tempSolution === 'Tidak' ? 'Tidak' : '', { valueKey: 'v', labelKey: 'l' })}</select>`, 'span-2')}
+            <div class="field span-2"><span>&nbsp;</span></div>
             <div class="field span-2 sla-box"><span>⏱️ Batas SLA Solusi Sementara</span><b data-due="temp">-</b></div>
             ${field('Solusi Sementara selesai', dt('tempDoneAt', p.tempDoneAt), 'span-2')}
             <div class="field span-2 sla-box"><span>⏱️ Batas SLA Solusi Permanen</span><b data-due="perm">-</b></div>
@@ -190,7 +192,8 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
     form.classList.toggle('has-sla', on);
     form.querySelector('[data-sla-type]').textContent = on ? `— tipe ${form.type.value}` : '';
     if (!on) return;
-    const draft = { type: form.type.value, clientId: form.clientId.value, priority: form.priority.value, date: form.date.value, reportedAt: fromLocalInput(form.reportedAt.value) };
+    const draft = { type: form.type.value, clientId: form.clientId.value, priority: form.priority.value, date: form.date.value, reportedAt: fromLocalInput(form.reportedAt.value), tempSolution: form.tempSolution.value };
+    form.tempDoneAt.disabled = draft.tempSolution === 'Tidak';
     const d = sla.dues(draft);
     const r = draft.priority && draft.clientId ? sla.rule(draft.clientId, draft.priority) : null;
     form.querySelector('[data-sla-rule]').innerHTML = r
@@ -199,10 +202,10 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
     ['temp', 'perm'].forEach((k) => {
       const done = fromLocalInput(form[k === 'temp' ? 'tempDoneAt' : 'permDoneAt'].value);
       const st = sla.state(d[k], done);
-      form.querySelector(`[data-due="${k}"]`).innerHTML = d[k] ? `${dateTimeLabel(d[k])} <span class="badge tone-${st.tone}">${esc(st.label)}</span>` : '-';
+      form.querySelector(`[data-due="${k}"]`).innerHTML = d[k] ? `${dateTimeLabel(d[k])} <span class="badge tone-${st.tone}">${esc(st.label)}</span>` : k === 'temp' && draft.tempSolution === 'Tidak' ? '<span class="muted">Tidak ada solusi sementara</span>' : '-';
     });
   };
-  ['type', 'clientId', 'priority', 'reportedAt', 'date', 'tempDoneAt', 'permDoneAt'].forEach((n) => form[n].addEventListener('change', showSla));
+  ['type', 'clientId', 'priority', 'reportedAt', 'date', 'tempDoneAt', 'permDoneAt', 'tempSolution'].forEach((n) => form[n].addEventListener('change', showSla));
   showSla();
   form.date.addEventListener('change', () => !id && (form.code.placeholder = `Otomatis: ${projects.nextCode(form.date.value || today())}`));
 

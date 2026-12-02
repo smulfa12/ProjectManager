@@ -63,12 +63,15 @@ export function addDuration(iso, r) {
 /** Waktu lapor: reportedAt, atau Date project jam 09:00 WIB. */
 export const reportedAt = (p) => p.reportedAt || (p.date ? new Date(`${p.date}T09:00:00+07:00`).toISOString() : '');
 
-/** Batas SLA {temp, perm} untuk project (kosong bila bukan PRL / tanpa prioritas). */
+/** PRL tanpa solusi sementara (langsung solusi permanen)? */
+export const noTempSolution = (p) => p?.tempSolution === 'Tidak';
+
+/** Batas SLA {temp, perm} untuk project (kosong bila bukan PRL / tanpa prioritas; temp kosong bila tanpa solusi sementara). */
 export function dues(p) {
   if (!applies(p) || !p.priority || !p.clientId) return { temp: '', perm: '' };
   const start = reportedAt(p);
   const r = rule(p.clientId, p.priority);
-  return { temp: addDuration(start, r.temp), perm: addDuration(start, r.perm) };
+  return { temp: noTempSolution(p) ? '' : addDuration(start, r.temp), perm: addDuration(start, r.perm) };
 }
 
 /**
@@ -107,7 +110,7 @@ const isoDate = (iso) => {
  */
 export async function syncActivities(p) {
   const ids = { temp: `sla-temp-${p.id}`, perm: `sla-perm-${p.id}` };
-  if (!applies(p) || !p.slaTempDue) {
+  if (!applies(p) || !p.slaPermDue) {
     for (const id of Object.values(ids)) if (store.get('activities', id)) await store.remove('activities', id);
     return;
   }
@@ -116,6 +119,11 @@ export async function syncActivities(p) {
   for (const k of KINDS) {
     const id = ids[k.key];
     const due = k.key === 'temp' ? p.slaTempDue : p.slaPermDue;
+    // tanpa solusi sementara: activity SLA sementara tidak dibuat / dihapus
+    if (!due) {
+      if (store.get('activities', id)) await store.remove('activities', id);
+      continue;
+    }
     const done = k.key === 'temp' ? p.tempDoneAt : p.permDoneAt;
     const before = store.get('activities', id);
     const data = {
