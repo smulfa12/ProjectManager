@@ -11,7 +11,7 @@ import * as members from '../../service/member.service.js';
 import * as activities from '../../service/activity.service.js';
 import * as sdlc from '../../service/sdlc.service.js';
 import { esc, pageHeader, options, emptyState, badge, toast, openModal } from '../../service/ui.service.js';
-import { today, dateLabel, daysUntil } from '../../service/format.service.js';
+import { today, dateLabel } from '../../service/format.service.js';
 import { jiraLink } from '../shared/project-table.js';
 
 const KEY = 'pm.meeting';
@@ -56,9 +56,6 @@ export default {
     const pics = [...new Set(projects.list().map((p) => p.picMlpt).filter(Boolean))].sort();
     // pilihan PIC MLPT saat mengganti: PIC yang sudah ada + nama user tim
     const picChoices = [...new Set([...pics, ...members.visible().map((m) => m.name)])].sort();
-    const targetTitle = (status, late) =>
-      master.canSetTarget(status) ? (late ? 'Lewat target' : 'Target') : `Target hanya bisa diubah saat status: ${master.targetStatuses().join(', ')}`;
-    const isLate = (target, status) => Boolean(target) && !master.isClosed(status) && target < today();
 
     el.innerHTML = `
       ${pageHeader({ title: 'Weekly Meeting', subtitle: 'Isi update project cepat saat meeting — ketik lalu Enter untuk simpan & lanjut', icon: '📝',
@@ -144,14 +141,13 @@ export default {
       body.innerHTML = `
         <div class="card card--flush"><div class="table-wrap">
           <table class="table meeting-table">
-            <thead><tr><th class="meeting-project">Project</th><th>PIC MLPT</th><th>Target</th><th>Status</th><th>Step / Activity berjalan</th><th style="width:24%">Update ${dateLabel(f.date)}</th><th style="width:22%">Update terakhir</th><th></th></tr></thead>
+            <thead><tr><th class="meeting-project">Project</th><th>PIC MLPT</th><th>Status</th><th>Step / Activity berjalan</th><th style="width:24%">Update ${dateLabel(f.date)}</th><th style="width:22%">Update terakhir</th><th></th></tr></thead>
             <tbody>
               ${rows
                 .map((p) => {
                   const grouped = f.sort === 'client';
-                  const head = grouped && p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="8">🏦 ${esc(clients.nameOf(p.clientId))}</td></tr>` : '';
+                  const head = grouped && p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="7">🏦 ${esc(clients.nameOf(p.clientId))}</td></tr>` : '';
                   lastClient = p.clientId;
-                  const late = p.target && !master.isClosed(p.status) && daysUntil(p.target) < 0;
                   const done = updatedOn(p.id, f.date);
                   return `${head}
                   <tr data-pid="${esc(p.id)}" class="${done ? 'is-done' : ''}">
@@ -160,7 +156,6 @@ export default {
                       <div class="small muted nowrap">${jiraLink(p)} · ${esc(p.type || '-')}${grouped ? '' : ` · ${esc(clients.get(p.clientId)?.code || '')}`}</div>
                     </td>
                     <td><input class="input input--sm meeting-pic" data-pic list="pm-meeting-pics" value="${esc(p.picMlpt || '')}" placeholder="PIC MLPT" /></td>
-                    <td><input class="input input--sm meeting-target ${late ? 'is-late' : ''}" type="date" data-target value="${esc(p.target || '')}" ${master.canSetTarget(p.status) ? '' : 'disabled'} title="${targetTitle(p.status, late)}" /></td>
                     <td><select class="input input--sm" data-status>${options(master.statusNames(), p.status)}</select></td>
                     <td class="meeting-act" data-act-cell>${actCell(p)}</td>
                     <td><textarea class="input meeting-note" rows="1" data-note placeholder="Ketik update…" title="Enter = simpan & lanjut · Shift+Enter = baris baru"></textarea></td>
@@ -191,21 +186,12 @@ export default {
           next?.querySelector('[data-note]').focus();
         });
       });
-      // status / PIC MLPT / target berubah → baris ditandai belum disimpan; Enter di PIC/target = simpan
+      // status / PIC MLPT berubah → baris ditandai belum disimpan; Enter di PIC = simpan
       body.querySelectorAll('[data-act-cell]').forEach(bindAct);
-      body.querySelectorAll('[data-status],[data-pic],[data-target]').forEach((inp) => {
+      body.querySelectorAll('[data-status],[data-pic]').forEach((inp) => {
         const mark = () => {
           const tr = inp.closest('tr');
           const p = projects.get(tr.dataset.pid);
-          const status = tr.querySelector('[data-status]').value;
-          const target = tr.querySelector('[data-target]');
-          // ganti status → Target aktif hanya untuk status tertentu (nilai dikembalikan bila dikunci)
-          if (inp.dataset.status !== undefined) {
-            target.disabled = !master.canSetTarget(status);
-            if (target.disabled) target.value = p.target || '';
-            target.title = targetTitle(status, isLate(target.value, status));
-          }
-          target.classList.toggle('is-late', isLate(target.value, status));
           tr.classList.toggle('is-dirty', changes(tr, p).length > 0 || Boolean(actChange(tr)) || Boolean(tr.querySelector('[data-note]').value.trim()));
         };
         inp.addEventListener('change', mark);
@@ -258,18 +244,16 @@ export default {
       return status !== a.status || progress !== (Number(a.progress) || 0) ? { a, status, progress } : null;
     }
 
-    /** Field yang berubah di satu baris: status, PIC MLPT, target. */
+    /** Field yang berubah di satu baris: status, PIC MLPT. */
     function changes(tr, p) {
       const now = {
         status: tr.querySelector('[data-status]').value,
         picMlpt: tr.querySelector('[data-pic]').value.trim(),
       };
-      const target = tr.querySelector('[data-target]');
-      if (!target.disabled) now.target = target.value; // target terkunci tidak ikut disimpan
       return Object.keys(now).filter((k) => String(p[k] || '') !== now[k]).map((k) => [k, now[k]]);
     }
 
-    /** Simpan satu baris: status / PIC MLPT / target (bila berubah) + catatan update. */
+    /** Simpan satu baris: status / PIC MLPT (bila berubah) + catatan update. */
     async function saveRow(tr) {
       const p = projects.get(tr.dataset.pid);
       const note = tr.querySelector('[data-note]').value.trim();
@@ -301,9 +285,6 @@ export default {
           cell.innerHTML = actCell(fresh); // tampilkan step berikutnya bila step selesai
           bindAct(cell);
         }
-        const t = tr.querySelector('[data-target]');
-        t.disabled = !master.canSetTarget(fresh.status);
-        t.classList.toggle('is-late', isLate(fresh.target, fresh.status));
         if (note || updatedOn(p.id, f.date)) {
           tr.classList.add('is-done');
           flag.innerHTML = badge('✓ diupdate', 'green');
