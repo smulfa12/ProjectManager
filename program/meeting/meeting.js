@@ -56,6 +56,8 @@ export default {
     const pics = [...new Set(projects.list().map((p) => p.picMlpt).filter(Boolean))].sort();
     // pilihan PIC MLPT saat mengganti: PIC yang sudah ada + nama user tim
     const picChoices = [...new Set([...pics, ...members.visible().map((m) => m.name)])].sort();
+    // pilihan PIC Bank per client: PIC terdaftar di client + yang pernah dipakai di project
+    const bankChoices = (cid) => [...new Set([...clients.pics(cid).map((x) => x.name), ...projects.list().filter((x) => x.clientId === cid).map((x) => (x.picBank || '').trim()).filter(Boolean).sort()])];
 
     el.innerHTML = `
       ${pageHeader({ title: 'Weekly Meeting', subtitle: 'Isi update project cepat saat meeting — ketik lalu Enter untuk simpan & lanjut', icon: '📝',
@@ -141,12 +143,12 @@ export default {
       body.innerHTML = `
         <div class="card card--flush"><div class="table-wrap">
           <table class="table meeting-table">
-            <thead><tr><th class="meeting-project">Project</th><th>PIC MLPT</th><th>Status</th><th>Step / Activity berjalan</th><th style="width:24%">Update ${dateLabel(f.date)}</th><th style="width:22%">Update terakhir</th><th></th></tr></thead>
+            <thead><tr><th class="meeting-project">Project</th><th>PIC MLPT</th><th>PIC Bank</th><th>Status</th><th>Step / Activity berjalan</th><th style="width:24%">Update ${dateLabel(f.date)}</th><th style="width:22%">Update terakhir</th><th></th></tr></thead>
             <tbody>
               ${rows
                 .map((p) => {
                   const grouped = f.sort === 'client';
-                  const head = grouped && p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="7">🏦 ${esc(clients.nameOf(p.clientId))}</td></tr>` : '';
+                  const head = grouped && p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="8">🏦 ${esc(clients.nameOf(p.clientId))}</td></tr>` : '';
                   lastClient = p.clientId;
                   const done = updatedOn(p.id, f.date);
                   return `${head}
@@ -156,6 +158,7 @@ export default {
                       <div class="small muted nowrap">${jiraLink(p)} · ${esc(p.type || '-')}${grouped ? '' : ` · ${esc(clients.get(p.clientId)?.code || '')}`}</div>
                     </td>
                     <td><input class="input input--sm meeting-pic" data-pic list="pm-meeting-pics" value="${esc(p.picMlpt || '')}" placeholder="PIC MLPT" /></td>
+                    <td><input class="input input--sm meeting-pic" data-pic-bank list="pm-meeting-bank-${esc(p.clientId)}" value="${esc(p.picBank || '')}" placeholder="PIC Bank" /></td>
                     <td><select class="input input--sm" data-status>${options(master.statusNames(), p.status)}</select></td>
                     <td class="meeting-act" data-act-cell>${actCell(p)}</td>
                     <td><textarea class="input meeting-note" rows="1" data-note placeholder="Ketik update…" title="Enter = simpan & lanjut · Shift+Enter = baris baru"></textarea></td>
@@ -167,6 +170,7 @@ export default {
             </tbody>
           </table>
           <datalist id="pm-meeting-pics">${options(picChoices)}</datalist>
+          ${[...new Set(rows.map((p) => p.clientId))].map((cid) => `<datalist id="pm-meeting-bank-${esc(cid)}">${options(bankChoices(cid))}</datalist>`).join('')}
         </div></div>`;
 
       body.querySelectorAll('[data-peek]').forEach((a) =>
@@ -193,9 +197,9 @@ export default {
           next?.querySelector('[data-note]').focus();
         });
       });
-      // status / PIC MLPT berubah → baris ditandai belum disimpan; Enter di PIC = simpan
+      // status / PIC MLPT / PIC Bank berubah → baris ditandai belum disimpan; Enter di PIC = simpan
       body.querySelectorAll('[data-act-cell]').forEach(bindAct);
-      body.querySelectorAll('[data-status],[data-pic]').forEach((inp) => {
+      body.querySelectorAll('[data-status],[data-pic],[data-pic-bank]').forEach((inp) => {
         const mark = () => {
           const tr = inp.closest('tr');
           const p = projects.get(tr.dataset.pid);
@@ -251,16 +255,17 @@ export default {
       return status !== a.status || progress !== (Number(a.progress) || 0) ? { a, status, progress } : null;
     }
 
-    /** Field yang berubah di satu baris: status, PIC MLPT. */
+    /** Field yang berubah di satu baris: status, PIC MLPT, PIC Bank. */
     function changes(tr, p) {
       const now = {
         status: tr.querySelector('[data-status]').value,
         picMlpt: tr.querySelector('[data-pic]').value.trim(),
+        picBank: tr.querySelector('[data-pic-bank]').value.trim(),
       };
       return Object.keys(now).filter((k) => String(p[k] || '') !== now[k]).map((k) => [k, now[k]]);
     }
 
-    /** Simpan satu baris: status / PIC MLPT (bila berubah) + catatan update. */
+    /** Simpan satu baris: status / PIC MLPT / PIC Bank (bila berubah) + catatan update. */
     async function saveRow(tr) {
       const p = projects.get(tr.dataset.pid);
       const note = tr.querySelector('[data-note]').value.trim();
@@ -337,6 +342,7 @@ export default {
             ${badge(p.status || '-', master.statusOf(p.status).tone)}
             <span>🏦 ${esc(clients.nameOf(p.clientId))}</span><span>${esc(p.type || '-')}</span>
             <span>👤 ${esc(p.picMlpt || '-')}</span>
+            <span>🏦👤 PIC Bank: ${esc(p.picBank || '-')}</span>
             ${p.target ? `<span>🎯 ${dateLabel(p.target)}</span>` : ''}
             ${a ? `<span>▶ ${esc(actLabel(a))} · ${esc(actText(a))}</span>` : ''}
             <a class="ml-auto" href="#/project/detail?id=${esc(p.id)}&tab=history" target="_blank" rel="noopener">Buka project ↗</a>
@@ -414,7 +420,7 @@ export default {
       const text =
         `Notulen Weekly Meeting — ${dateLabel(f.date)}\n` +
         Object.entries(byClient)
-          .map(([c, xs]) => `\n${c}\n` + xs.map(({ p, notes }) => `- ${p.jiraNo || p.code} ${p.title || ''} [${p.status}] — PIC ${p.picMlpt || '-'}: ${notes.map((n) => n.note).join('; ')}`).join('\n'))
+          .map(([c, xs]) => `\n${c}\n` + xs.map(({ p, notes }) => `- ${p.jiraNo || p.code} ${p.title || ''} [${p.status}] — PIC ${p.picMlpt || '-'}${p.picBank ? ` / PIC Bank ${p.picBank}` : ''}: ${notes.map((n) => n.note).join('; ')}`).join('\n'))
           .join('\n');
       const modal = openModal({
         title: `Notulen ${dateLabel(f.date)} — ${list.length} project`,
