@@ -24,6 +24,8 @@ export const FIELDS = {
   mandays: 'Mandays',
   priceTcv: 'Price TCV',
   revenue: 'Revenue',
+  entertainCost: 'Entertain, Gift, Training',
+  overheadCost: 'Overhead',
   grossProfit: 'Gross Profit',
   bast: 'BAST',
   bastDate: 'Tanggal BAST',
@@ -44,7 +46,7 @@ export const FIELDS = {
 
 const DATETIME = ['reportedAt', 'tempDoneAt', 'permDoneAt'];
 
-const NUMERIC = ['mandays', 'priceTcv', 'revenue', 'grossProfit'];
+const NUMERIC = ['mandays', 'priceTcv', 'revenue', 'entertainCost', 'overheadCost', 'grossProfit'];
 
 /** Project yang boleh dilihat user ini. */
 export function list() {
@@ -67,15 +69,20 @@ export function nextCode(date = today()) {
  * Hitung otomatis nilai project dari mandays & harga client:
  *  - Price TCV   = mandays × price per mandays client  (hanya tipe Cost; Free Mandays / Waived → 0)
  *  - Revenue     = Price TCV
+ *  - Overhead    = Revenue × % overhead (Setting) bila % diisi; selain itu nominal yang diinput
  *  - Gross Profit= Revenue − mandays × biaya internal per mandays (Setting)
+ *                  − Entertain/Gift/Training (di luar scope project) − Overhead
  */
-export function calculate({ clientId, mandays, costType }) {
+export function calculate({ clientId, mandays, costType, entertainCost = 0, overheadCost = 0 }) {
   const client = clients.get(clientId);
   const md = Number(mandays) || 0;
   const rate = Number(client?.pricePerMandays) || 0;
   const cost = md * (Number(master.finance().costPerMandays) || 0);
   const priceTcv = costType === 'Cost' ? md * rate : 0;
-  return { priceTcv, revenue: priceTcv, grossProfit: priceTcv - cost, rate, cost };
+  const pct = Number(master.finance().overheadPct) || 0;
+  const overhead = pct ? Math.round((priceTcv * pct) / 100) : Number(overheadCost) || 0;
+  const entertain = Number(entertainCost) || 0;
+  return { priceTcv, revenue: priceTcv, entertainCost: entertain, overheadCost: overhead, grossProfit: priceTcv - cost - entertain - overhead, rate, cost, overheadPct: pct };
 }
 
 function clean(input) {
@@ -145,7 +152,7 @@ export async function save(id, input, note = '') {
   if (!auth.canClient(data.clientId)) throw new Error('Anda tidak meng-handle client ini');
   if (!data.type) throw new Error('Tipe wajib dipilih');
   // PRL (dan tipe tanpa biaya lain): tidak ada biaya — Cost/FreeMandays, mandays, TCV, revenue, GP & BAST kosong
-  if (master.isNoCost(data.type)) Object.assign(data, { costType: '', mandays: 0, priceTcv: 0, revenue: 0, grossProfit: 0, bast: '', bastDate: '' });
+  if (master.isNoCost(data.type)) Object.assign(data, { costType: '', mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, bast: '', bastDate: '' });
   applySla(data, id ? get(id) : null);
 
   if (!id) {
@@ -173,9 +180,9 @@ export async function setMandays(id, total, note = '') {
   const p = get(id);
   if (!p) throw new Error('Project tidak ditemukan');
   if (master.isNoCost(p.type)) return p;
-  const calc = p.costType ? calculate({ clientId: p.clientId, mandays: total, costType: p.costType }) : {};
+  const calc = p.costType ? calculate({ ...p, mandays: total }) : {};
   const patch = { ...p, mandays: total };
-  if (p.costType) Object.assign(patch, { priceTcv: calc.priceTcv, revenue: calc.revenue, grossProfit: calc.grossProfit });
+  if (p.costType) Object.assign(patch, { priceTcv: calc.priceTcv, revenue: calc.revenue, overheadCost: calc.overheadCost, grossProfit: calc.grossProfit });
   return save(id, patch, note);
 }
 
