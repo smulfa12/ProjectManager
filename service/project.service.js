@@ -6,7 +6,7 @@ import * as store from './store.service.js';
 import * as auth from './auth.service.js';
 import * as master from './master.service.js';
 import * as clients from './client.service.js';
-import { today, dateLabel, dateTimeLabel, toISODate } from './format.service.js';
+import { today, dateLabel, dateTimeLabel, toISODate, fixYear } from './format.service.js';
 import * as sla from './sla.service.js';
 
 /** Label tiap field (dipakai form, tabel, export, & history). */
@@ -83,6 +83,7 @@ function clean(input) {
   Object.keys(FIELDS).forEach((k) => {
     if (!(k in input)) return;
     out[k] = NUMERIC.includes(k) ? Number(input[k]) || 0 : String(input[k] ?? '').trim();
+    if (['date', 'startDate', 'target', 'endDate', 'bastDate'].includes(k)) out[k] = fixYear(out[k]);
   });
   if (out.costType && !master.COST_TYPES.includes(out.costType)) out.costType = 'Cost';
   return out;

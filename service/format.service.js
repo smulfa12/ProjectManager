@@ -32,6 +32,19 @@ export function parseNumber(text) {
 
 const pad = (n) => String(n).padStart(2, '0');
 
+/**
+ * Perbaiki tahun 2 digit hasil ketik di input tanggal browser: "0026-06-30" → "2026-06-30".
+ * Tahun < 100 dianggap 20xx. Nilai lain dikembalikan apa adanya.
+ */
+export function fixYear(iso) {
+  const s = String(iso || '');
+  const m = /^0{0,2}(\d{2})-(\d{2}-\d{2}.*)$/.exec(s);
+  return m && /^00\d{2}-/.test(s) ? `20${m[1]}-${m[2]}` : s;
+}
+
+/** Tahun tanggal masuk akal (1900–2199)? */
+export const validYear = (iso) => !iso || (Number(String(iso).slice(0, 4)) >= 1900 && Number(String(iso).slice(0, 4)) <= 2199);
+
 export function toISODate(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

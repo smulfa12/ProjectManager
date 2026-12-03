@@ -6,7 +6,7 @@ import * as store from './store.service.js';
 import * as auth from './auth.service.js';
 import * as master from './master.service.js';
 import * as sdlc from './sdlc.service.js';
-import { today, workDays } from './format.service.js';
+import { today, workDays, fixYear, validYear, dateLabel } from './format.service.js';
 
 /* ---------- Lingkup activity: Project · Maintenance bank (client) · Internal ---------- */
 
@@ -87,10 +87,10 @@ function clean(input) {
     memberId: input.memberId || '',
     title: String(input.title || '').trim(),
     description: String(input.description || '').trim(),
-    planStart: input.planStart || '',
-    planEnd: input.planEnd || '',
-    actualStart: input.actualStart || '',
-    actualEnd: input.actualEnd || '',
+    planStart: fixYear(input.planStart),
+    planEnd: fixYear(input.planEnd),
+    actualStart: fixYear(input.actualStart),
+    actualEnd: fixYear(input.actualEnd),
     planHours: Number(input.planHours) || 0,
     progress,
     status: ['backlog', 'todo', 'progress', 'review', 'done'].includes(input.status) ? input.status : 'backlog',
@@ -114,8 +114,10 @@ function autoActual(data, before = {}) {
 export async function save(id, input) {
   const data = clean(input);
   if (!data.title) throw new Error('Judul activity wajib diisi');
-  if (data.planStart && data.planEnd && data.planEnd < data.planStart) throw new Error('Target selesai tidak boleh sebelum tanggal mulai');
-  if (data.actualStart && data.actualEnd && data.actualEnd < data.actualStart) throw new Error('Tanggal selesai aktual tidak boleh sebelum mulai aktual');
+  if (data.planStart && data.planEnd && data.planEnd < data.planStart) throw new Error(`Target selesai (${dateLabel(data.planEnd)}) tidak boleh sebelum tanggal mulai (${dateLabel(data.planStart)})`);
+  const badYear = ['planStart', 'planEnd', 'actualStart', 'actualEnd'].find((k) => !validYear(data[k]));
+  if (badYear) throw new Error(`Tahun tanggal tidak valid (${data[badYear]}) — cek kembali tanggalnya`);
+  if (data.actualStart && data.actualEnd && data.actualEnd < data.actualStart) throw new Error(`Selesai aktual (${dateLabel(data.actualEnd)}) tidak boleh sebelum mulai aktual (${dateLabel(data.actualStart)})`);
   const before = id ? get(id) : {};
   autoActual(data, before);
   const row = id ? await store.update('activities', id, data) : await store.add('activities', data);
