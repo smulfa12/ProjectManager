@@ -230,3 +230,13 @@
 
 /* Timeline PRL: pilihan ada / tidak ada solusi sementara */
 .temp-toggle { margin: 4px 0 10px; flex-wrap: wrap; }
+
+/* Weekly Meeting — pop-up update project */
+.peek-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 12px; }
+.peek-title { margin: 14px 0 6px; }
+.peek-list { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.peek-item { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.peek-item:last-child { border-bottom: 0; }
+.peek-item.is-note { box-shadow: inset 3px 0 0 var(--accent-2); }
+.peek-note { white-space: pre-wrap; word-break: break-word; margin-top: 2px; }
+.peek-nav { align-items: center; }
