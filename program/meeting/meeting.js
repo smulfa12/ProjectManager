@@ -2,7 +2,7 @@
  * Menu — Weekly Meeting
  * Isi History Update cepat saat meeting mingguan: semua project dalam satu tabel,
  * ketik update → Enter (simpan & lanjut ke baris berikutnya), ubah status langsung,
- * dan salin notulen meeting.
+ * dan salin notulen meeting. Klik nama project → pop-up semua update (Sebelumnya / Berikutnya).
  */
 import * as projects from '../../service/project.service.js';
 import * as clients from '../../service/client.service.js';
@@ -11,7 +11,7 @@ import * as members from '../../service/member.service.js';
 import * as activities from '../../service/activity.service.js';
 import * as sdlc from '../../service/sdlc.service.js';
 import { esc, pageHeader, options, emptyState, badge, toast, openModal } from '../../service/ui.service.js';
-import { today, dateLabel } from '../../service/format.service.js';
+import { today, dateLabel, dateTimeLabel } from '../../service/format.service.js';
 import { jiraLink } from '../shared/project-table.js';
 
 const KEY = 'pm.meeting';
@@ -152,7 +152,7 @@ export default {
                   return `${head}
                   <tr data-pid="${esc(p.id)}" class="${done ? 'is-done' : ''}">
                     <td class="meeting-project">
-                      <a class="meeting-title project-link" href="#/project/detail?id=${esc(p.id)}&tab=history" target="_blank" rel="noopener" title="Buka project (tab baru)">${esc(p.title || p.outstanding || p.code)}</a>
+                      <a class="meeting-title project-link" href="#/project/detail?id=${esc(p.id)}&tab=history" target="_blank" rel="noopener" data-peek title="Lihat semua update (Ctrl+klik = buka project di tab baru)">${esc(p.title || p.outstanding || p.code)}</a>
                       <div class="small muted nowrap">${jiraLink(p)} · ${esc(p.type || '-')}${grouped ? '' : ` · ${esc(clients.get(p.clientId)?.code || '')}`}</div>
                     </td>
                     <td><input class="input input--sm meeting-pic" data-pic list="pm-meeting-pics" value="${esc(p.picMlpt || '')}" placeholder="PIC MLPT" /></td>
@@ -169,6 +169,13 @@ export default {
           <datalist id="pm-meeting-pics">${options(picChoices)}</datalist>
         </div></div>`;
 
+      body.querySelectorAll('[data-peek]').forEach((a) =>
+        a.addEventListener('click', (e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // buka tab baru seperti biasa
+          e.preventDefault();
+          peek(a.closest('tr').dataset.pid);
+        })
+      );
       body.querySelectorAll('[data-note]').forEach((ta) => {
         ta.addEventListener('input', () => {
           ta.style.height = 'auto';
@@ -298,6 +305,90 @@ export default {
         toast(`${p.code}: ${err.message}`, 'error');
         return false;
       }
+    }
+
+    /**
+     * Pop-up detail update satu project (teks lengkap, tidak terpotong) + navigasi
+     * Sebelumnya / Berikutnya mengikuti urutan baris di tabel. Update baru bisa diisi di sini.
+     */
+    function peek(pid) {
+      const ids = rows.map((p) => p.id);
+      let i = Math.max(0, ids.indexOf(pid));
+      const modal = openModal({ title: 'Update project', wide: true, body: '<div data-peek-body></div>' });
+      const box = modal.el.querySelector('[data-peek-body]');
+      const head = modal.el.querySelector('.modal__head h2');
+      const rowOf = (id) => body.querySelector(`tr[data-pid="${CSS.escape(id)}"]`);
+
+      const entry = (h) => {
+        const ch = (h.changes || []).map((c) => `<div class="small muted">${esc(c.label || c.field)}: ${esc(c.from ?? '-')} → <b>${esc(c.to ?? '-')}</b></div>`).join('');
+        return `<li class="peek-item ${h.action === 'note' ? 'is-note' : ''}">
+          <div class="small muted">${dateTimeLabel(h.createdAt)} · ${esc(h.byEmail || '-')}${h.action === 'create' ? ' · dibuat' : ''}</div>
+          ${h.note ? `<div class="peek-note">${esc(h.note)}</div>` : ''}${ch}</li>`;
+      };
+
+      const show = () => {
+        const p = projects.get(ids[i]);
+        const tr = rowOf(p.id);
+        const a = currentActivity(p);
+        const hist = projects.history(p.id).filter((h) => h.note || (h.changes || []).length);
+        head.textContent = `${p.jiraNo || p.code} — ${p.title || p.outstanding || ''}`;
+        box.innerHTML = `
+          <div class="peek-meta small">
+            ${badge(p.status || '-', master.statusOf(p.status).tone)}
+            <span>🏦 ${esc(clients.nameOf(p.clientId))}</span><span>${esc(p.type || '-')}</span>
+            <span>👤 ${esc(p.picMlpt || '-')}</span>
+            ${p.target ? `<span>🎯 ${dateLabel(p.target)}</span>` : ''}
+            ${a ? `<span>▶ ${esc(actLabel(a))} · ${esc(actText(a))}</span>` : ''}
+            <a class="ml-auto" href="#/project/detail?id=${esc(p.id)}&tab=history" target="_blank" rel="noopener">Buka project ↗</a>
+          </div>
+          <label class="field"><span>Update ${dateLabel(f.date)}</span>
+            <textarea class="input" rows="2" data-peek-note placeholder="Ketik update… (Enter = simpan & berikutnya, Shift+Enter = baris baru)">${esc(tr?.querySelector('[data-note]')?.value || '')}</textarea></label>
+          <h4 class="peek-title">🕘 Semua update <span class="muted small">(${hist.length})</span></h4>
+          <ul class="peek-list">${hist.map(entry).join('') || '<li class="muted small">Belum ada update</li>'}</ul>
+          <div class="form-actions peek-nav">
+            <button class="btn btn--ghost" data-prev ${i === 0 ? 'disabled' : ''}>‹ Sebelumnya</button>
+            <span class="small muted">${i + 1} / ${ids.length}</span>
+            <button class="btn btn--ghost" data-next ${i === ids.length - 1 ? 'disabled' : ''}>Berikutnya ›</button>
+            <button class="btn btn--primary ml-auto" data-peek-save>💾 Simpan update</button>
+          </div>`;
+        const ta = box.querySelector('[data-peek-note]');
+        // isi pop-up ikut ke kolom update di tabel (tidak hilang saat pindah project)
+        ta.addEventListener('input', () => {
+          const t = tr?.querySelector('[data-note]');
+          if (!t) return;
+          t.value = ta.value;
+          t.dispatchEvent(new Event('input'));
+        });
+        const save = async () => {
+          if (!tr || !ta.value.trim()) return false;
+          const ok = await saveRow(tr);
+          if (ok) toast('Update disimpan');
+          return ok;
+        };
+        ta.addEventListener('keydown', async (e) => {
+          if (e.key !== 'Enter' || e.shiftKey) return;
+          e.preventDefault();
+          if (await save()) go(1, true);
+        });
+        box.querySelector('[data-peek-save]').onclick = async () => (await save()) && show();
+        box.querySelector('[data-prev]').onclick = () => go(-1);
+        box.querySelector('[data-next]').onclick = () => go(1);
+      };
+      const go = (d, refresh = false) => {
+        if (i + d < 0 || i + d >= ids.length) return refresh && show();
+        i += d;
+        show();
+        box.querySelector('[data-peek-note]').focus();
+      };
+      // ← / → untuk pindah (selama tidak sedang mengetik)
+      const onKey = (e) => {
+        if (!document.body.contains(modal.el)) return document.removeEventListener('keydown', onKey);
+        if (['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        if (e.key === 'ArrowLeft') go(-1);
+        if (e.key === 'ArrowRight') go(1);
+      };
+      document.addEventListener('keydown', onKey);
+      show();
     }
 
     el.querySelector('[data-save-all]').addEventListener('click', async (e) => {
