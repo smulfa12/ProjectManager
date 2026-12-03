@@ -27,9 +27,10 @@ export function renderMaster(el) {
           <form class="form" data-fin>
             <div class="form-grid form-grid--2">
               <label class="field"><span>Biaya internal per mandays (Rp)</span><input class="input num" name="costPerMandays" data-money value="${moneyValue(fin.costPerMandays)}" /></label>
+              <label class="field"><span>Overhead default (% dari Revenue)</span><input class="input num" name="overheadPct" type="number" min="0" max="100" step="0.1" value="${esc(fin.overheadPct ?? 0)}" /></label>
               <label class="field"><span>Awalan Uniq ID Project</span><input class="input" name="codePrefix" value="${esc(fin.codePrefix)}" maxlength="8" /></label>
             </div>
-            <p class="muted small">Gross Profit = Revenue − (Mandays × ${rupiah(fin.costPerMandays)}). Uniq ID: ${esc(fin.codePrefix)}-YYMM-0001.</p>
+            <p class="muted small">Gross Profit = Revenue − (Mandays × ${rupiah(fin.costPerMandays)}) − Entertain/Gift/Training − Overhead${Number(fin.overheadPct) ? ` (${fin.overheadPct}% revenue)` : ' (nominal per project; isi % agar otomatis)'}. Uniq ID: ${esc(fin.codePrefix)}-YYMM-0001.</p>
             <div class="form-actions"><button class="btn btn--primary btn--sm">Simpan</button></div>
           </form>
         </section>
@@ -78,7 +79,7 @@ export function renderMaster(el) {
     fin2.addEventListener('submit', async (e) => {
       e.preventDefault();
       const codePrefix = fin2.codePrefix.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || 'PRJ';
-      await attempt(() => master.save('pm.finance', { costPerMandays: parseNumber(fin2.costPerMandays.value), codePrefix }), 'Disimpan');
+      await attempt(() => master.save('pm.finance', { costPerMandays: parseNumber(fin2.costPerMandays.value), overheadPct: Math.max(0, Number(fin2.overheadPct.value) || 0), codePrefix }), 'Disimpan');
       draw();
     });
 

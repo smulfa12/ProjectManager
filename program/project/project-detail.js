@@ -57,6 +57,9 @@ function tabData(p) {
           [F.mandays, md(p.mandays)],
           [F.priceTcv, rupiah(p.priceTcv)],
           [F.revenue, rupiah(p.revenue)],
+          ['Biaya mandays internal', rupiah((Number(p.mandays) || 0) * (Number(master.finance().costPerMandays) || 0))],
+          [F.entertainCost, `${rupiah(p.entertainCost)} <small class="muted">(di luar scope project)</small>`],
+          [F.overheadCost, rupiah(p.overheadCost)],
           [F.grossProfit, `<span class="${p.grossProfit < 0 ? 'text-red' : 'text-green'}">${rupiah(p.grossProfit)}</span>${p.revenue ? ` <small class="muted">(${margin}%)</small>` : ''}`],
           ['Harga client / MD', rupiah(c?.pricePerMandays)],
         ])}
@@ -190,7 +193,7 @@ function tabMandays(el, p, redraw) {
   }
   const revs = mandays.revisions(p);
   const cur = mandays.current(p);
-  const calc = cur && p.costType ? projects.calculate({ clientId: p.clientId, mandays: cur.total, costType: p.costType }) : null;
+  const calc = cur && p.costType ? projects.calculate({ ...p, mandays: cur.total }) : null;
   const cell = (v) => (Number(v) ? number(v) : '<span class="muted">-</span>');
   el.innerHTML = `
     <section class="card">

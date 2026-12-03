@@ -38,7 +38,7 @@ function picMlptOptions(clientId, current) {
   return options([...extra, ...list], current, { empty: clientId ? '— Pilih PIC MLPT —' : '— Pilih client dulu —' });
 }
 
-const money = (name, v) => `<input class="input num" name="${name}" inputmode="numeric" data-money value="${moneyValue(v)}" />`;
+const money = (name, v, attrs = '') => `<input class="input num" name="${name}" inputmode="numeric" data-money value="${moneyValue(v)}" ${attrs} />`;
 
 /** Urutan tiket terakhir yang tampil di List Project / Inquiry (dipakai tombol Previous / Next). */
 const ORDER_KEY = 'pm.project.order';
@@ -108,7 +108,9 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
             ${field('Mandays', `<input class="input num" name="mandays" type="number" min="0" step="0.5" value="${esc(p.mandays ?? '')}" />`, 'cost-field')}
             ${field('Price TCV', money('priceTcv', p.priceTcv), 'cost-field')}
             ${field('Revenue', money('revenue', p.revenue), 'cost-field')}
-            ${field('Gross Profit', money('grossProfit', p.grossProfit), 'cost-field')}
+            ${field('Entertain, Gift, Training <small class="muted">(di luar scope)</small>', money('entertainCost', p.entertainCost), 'cost-field')}
+            ${field(`Overhead${master.finance().overheadPct ? ` <small class="muted">(${master.finance().overheadPct}% revenue)</small>` : ''}`, money('overheadCost', p.overheadCost, master.finance().overheadPct ? 'readonly' : ''), 'cost-field')}
+            ${field('Gross Profit', money('grossProfit', p.grossProfit), 'cost-field span-2')}
             <div class="field span-3 calc-hint cost-field" data-calc-hint></div>
             <div class="field cost-field"><button type="button" class="btn btn--ghost btn--sm" data-calc>↻ Hitung otomatis</button></div>
             <p class="alert alert--info span-4 nocost-info">ℹ️ Tipe <b data-nocost-type></b> tidak ada biaya: Cost/Free Mandays, Mandays, Price TCV, Revenue, Gross Profit & BAST tidak perlu diisi (otomatis dikosongkan).</p>
@@ -158,19 +160,21 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
   const hint = form.querySelector('[data-calc-hint]');
 
   const recalc = (fill) => {
-    const r = projects.calculate({ clientId: form.clientId.value, mandays: form.mandays.value, costType: form.costType.value });
+    const r = projects.calculate({ clientId: form.clientId.value, mandays: form.mandays.value, costType: form.costType.value, entertainCost: parseNumber(form.entertainCost.value), overheadCost: parseNumber(form.overheadCost.value) });
     hint.innerHTML = form.clientId.value
-      ? `<span class="muted small">Harga client ${rupiah(r.rate)}/MD · biaya internal ${rupiah(master.finance().costPerMandays)}/MD${form.costType.value === 'Free Mandays' ? ' · Free Mandays: tidak ditagihkan, memotong kuota free mandays client' : form.costType.value !== 'Cost' ? ' · tidak ditagihkan' : ''}</span>`
+      ? `<span class="muted small">Harga client ${rupiah(r.rate)}/MD · biaya internal ${rupiah(master.finance().costPerMandays)}/MD (= ${rupiah(r.cost)}) · GP = Revenue − biaya mandays − Entertain/Gift/Training − Overhead${form.costType.value === 'Free Mandays' ? ' · Free Mandays: tidak ditagihkan, memotong kuota free mandays client' : form.costType.value !== 'Cost' ? ' · tidak ditagihkan' : ''}</span>`
       : '';
     if (!fill) return;
     form.priceTcv.value = moneyValue(r.priceTcv);
     form.revenue.value = moneyValue(r.revenue);
+    form.overheadCost.value = moneyValue(r.overheadCost);
     form.grossProfit.value = r.grossProfit < 0 ? '-' + moneyValue(-r.grossProfit) : moneyValue(r.grossProfit);
   };
   recalc(false);
   form.querySelector('[data-calc]').onclick = () => recalc(true);
   ['clientId', 'mandays', 'costType'].forEach((n) => form[n].addEventListener('change', () => recalc(true)));
   form.mandays.addEventListener('input', () => recalc(true));
+  ['entertainCost', 'overheadCost'].forEach((n) => form[n].addEventListener('change', () => recalc(true)));
   // Validasi PRL: sembunyikan isian biaya & BAST
   const applyType = () => {
     const noCost = master.isNoCost(form.type.value);
@@ -216,6 +220,8 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
       ...v,
       priceTcv: parseNumber(v.priceTcv),
       revenue: parseNumber(v.revenue),
+      entertainCost: parseNumber(v.entertainCost),
+      overheadCost: parseNumber(v.overheadCost),
       grossProfit: parseNumber(v.grossProfit),
       mandays: Number(v.mandays) || 0,
       reportedAt: fromLocalInput(v.reportedAt),

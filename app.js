@@ -6,6 +6,7 @@
  *  dan desain ada di /style.
  * ============================================================
  */
+import { fixYear } from './service/format.service.js';
 import { createRouter } from './service/router.service.js';
 import { initAuth, needsLogin } from './service/auth.service.js';
 import { isUserBusy } from './service/ui.service.js';
@@ -46,6 +47,14 @@ const oldActivityReport = { path: '/my-report', title: 'Laporan', render: () => 
 const MODULES = [login, dashboard, inquiry, projectList, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, slaSetting, sdlcSetting, trend, report, oldActivityReport, reminder, settings];
 
 setupShell();
+
+// Input tanggal: tahun diketik 2 digit ("26" → 0026) otomatis jadi 2026 saat kolom ditinggalkan
+document.addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement) || el.type !== 'date' || !/^00\d{2}-/.test(el.value)) return;
+  el.value = fixYear(el.value);
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+});
 
 const router = createRouter({
   outlet: document.getElementById('app'),
