@@ -170,10 +170,13 @@ export function recentCutoff(filter = {}, months = 0) {
 /** Status yang berarti sudah Live / Closed / selesai. */
 const isFinishStatus = (n) => master.isClosed(n) || /^(live|clos)/i.test(String(n || '').trim());
 
-/** Tanggal tiket mencapai status sekarang (perubahan status terakhir di History; cadangan: Selesai Aktual). */
+/**
+ * Tanggal tiket mencapai status sekarang: perubahan status terakhir di History; cadangan Selesai Aktual,
+ * solusi permanen, lalu tanggal BAST. Tanpa tanggal sama sekali → '0000-00-00' (dianggap lama).
+ */
 function reachedAt(p) {
   const h = projects.history(p.id).find((x) => (x.changes || []).some((c) => c.field === 'status' && c.to === p.status));
-  return (h?.createdAt || p.endDate || p.updatedAt || '').slice(0, 10);
+  return (h?.createdAt || p.endDate || p.permDoneAt || p.bastDate || '0000-00-00').slice(0, 10);
 }
 
 function buildOne(filter, liveStatuses = [], cutoff = '') {
