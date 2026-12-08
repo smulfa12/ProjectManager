@@ -193,6 +193,21 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
   const updates = rows
     .flatMap((p) => projects.history(p.id).filter((h) => h.action === 'note' && h.note && inRange(h.createdAt.slice(0, 10), filter)).map((h) => ({ h, p })))
     .sort((a, b) => b.h.createdAt.localeCompare(a.h.createdAt));
+  const crItem = (p, i) => ({ ...base(p, i), start: dl(p.startDate), target: dl(p.target), selesai: dl(p.endDate), mandays: master.isNoCost(p.type) ? '' : num(p.mandays), revenue: master.isNoCost(p.type) ? '' : rupiah(p.revenue) });
+  const prlItem = (p, i) => {
+    const st = sla.status(p);
+    return { ...base(p, i), prioritas: p.priority || '', lapor: p.reportedAt ? dateTimeLabel(p.reportedAt) : '', batas_sementara: p.slaTempDue ? dateTimeLabel(p.slaTempDue) : '', sla_sementara: st.temp.label || '', batas_permanen: p.slaPermDue ? dateTimeLabel(p.slaPermDue) : '', sla_permanen: st.perm.label || '' };
+  };
+  const done =
+    filter.scope === 'open'
+      ? []
+      : projects
+          .list()
+          .filter((p) => (!filter.clientId || p.clientId === filter.clientId) && isFinishStatus(p.status))
+          .map((p) => ({ p, at: reachedAt(p) }))
+          .filter(({ at }) => inRange(at, filter) && (!cutoff || at >= cutoff))
+          .sort((a, b) => clients.nameOf(a.p.clientId).localeCompare(clients.nameOf(b.p.clientId)) || b.at.localeCompare(a.at))
+          .map(({ p }) => p);
   const slaRows = master.prlPriorities().map((pr) => {
     const list = prl.filter((p) => p.priority === pr && p.slaPermDue);
     const s = list.map((p) => sla.status(p).perm.key);
@@ -228,11 +243,12 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
       gross_profit: rupiah(sum(cr, 'grossProfit')),
     },
     lists: {
-      project: cr.map((p, i) => ({ ...base(p, i), start: dl(p.startDate), target: dl(p.target), selesai: dl(p.endDate), mandays: master.isNoCost(p.type) ? '' : num(p.mandays), revenue: master.isNoCost(p.type) ? '' : rupiah(p.revenue) })),
-      prl: prl.map((p, i) => {
-        const st = sla.status(p);
-        return { ...base(p, i), prioritas: p.priority || '', lapor: p.reportedAt ? dateTimeLabel(p.reportedAt) : '', batas_sementara: p.slaTempDue ? dateTimeLabel(p.slaTempDue) : '', sla_sementara: st.temp.label || '', batas_permanen: p.slaPermDue ? dateTimeLabel(p.slaPermDue) : '', sla_permanen: st.perm.label || '' };
-      }),
+      project: cr.map(crItem),
+      prl: prl.map(prlItem),
+      // tiket yang Live / Closed dalam periode (dan batas 1 bulan) — sumber slide {{status=Live, Closed}},
+      // walau tanggal lapor / mulainya di luar periode (sama dengan daftar Jira Live / Closed)
+      projectDone: done.filter((p) => !sla.applies(p)).map(crItem),
+      prlDone: done.filter(sla.applies).map(prlItem),
       live: live.map((x, i) => ({ no: i + 1, jira: x.p.jiraNo || x.p.code, nama: x.p.title || x.p.outstanding || '', client: clients.nameOf(x.p.clientId), tipe: x.p.type || '', pic_mlpt: x.p.picMlpt || '', status_awal: x.from, status_akhir: x.to, alur: x.path, tanggal: dl(x.at) })),
       update: updates.map(({ h, p }, i) => ({ no: i + 1, tanggal: dl(h.createdAt), jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), status: p.status || '', isi: h.note, oleh: h.byEmail || '' })),
       status: master.statusNames().map((n) => ({ nama: n, jumlah: rows.filter((p) => p.status === n).length })).filter((r) => r.jumlah),
@@ -275,10 +291,11 @@ export function matchStatuses(words) {
 function byStatus(g, statuses) {
   if (!statuses) return g;
   const set = new Set(statuses);
-  // slide Live / Closed: hanya yang Live / Closed sejak batas tanggal (mis. 1 bulan terakhir)
-  const recent = (x) => !g.cutoff || !x._done || x._done >= g.cutoff;
-  const renum = (list) => list.filter((x) => set.has(x.status) && recent(x)).map((x, i) => ('no' in x ? { ...x, no: i + 1 } : x));
-  const lists = { ...g.lists, project: renum(g.lists.project), prl: renum(g.lists.prl), update: renum(g.lists.update) };
+  // status Live / Closed diambil dari tiket yang Live / Closed dalam periode (dan batas 1 bulan);
+  // status lain dari tiket laporan biasa
+  const pick = (list, doneList = []) => [...list.filter((x) => set.has(x.status) && !x._done), ...doneList.filter((x) => set.has(x.status))];
+  const renum = (list) => list.map((x, i) => ('no' in x ? { ...x, no: i + 1 } : x));
+  const lists = { ...g.lists, project: renum(pick(g.lists.project, g.lists.projectDone)), prl: renum(pick(g.lists.prl, g.lists.prlDone)), update: renum(g.lists.update.filter((x) => set.has(x.status))) };
   return { ...g, lists, scalars: { ...g.scalars, status_filter: statuses.join(', ') || '(status tidak ditemukan)', jumlah_project: num(lists.project.length), jumlah_prl: num(lists.prl.length) } };
 }
 
