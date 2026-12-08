@@ -198,16 +198,15 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
     const st = sla.status(p);
     return { ...base(p, i), prioritas: p.priority || '', lapor: p.reportedAt ? dateTimeLabel(p.reportedAt) : '', batas_sementara: p.slaTempDue ? dateTimeLabel(p.slaTempDue) : '', sla_sementara: st.temp.label || '', batas_permanen: p.slaPermDue ? dateTimeLabel(p.slaPermDue) : '', sla_permanen: st.perm.label || '' };
   };
-  const done =
-    filter.scope === 'open'
-      ? []
-      : projects
-          .list()
-          .filter((p) => (!filter.clientId || p.clientId === filter.clientId) && isFinishStatus(p.status))
-          .map((p) => ({ p, at: reachedAt(p) }))
-          .filter(({ at }) => inRange(at, filter) && (!cutoff || at >= cutoff))
-          .sort((a, b) => clients.nameOf(a.p.clientId).localeCompare(clients.nameOf(b.p.clientId)) || b.at.localeCompare(a.at))
-          .map(({ p }) => p);
+  // tiket yang Live / Closed dalam periode — SAMA PERSIS dengan daftar Jira Live / Closed
+  // (riwayat perubahan status), tidak terpengaruh tanggal lapor / mulai maupun filter "Belum selesai saja"
+  const finish = [...new Set([...master.statusNames().filter(isFinishStatus), ...liveStatuses])];
+  const done = report
+    .liveChanges({ ...filter, statuses: finish })
+    .filter((x) => !cutoff || x.at.slice(0, 10) >= cutoff)
+    .sort((a, b) => clients.nameOf(a.p.clientId).localeCompare(clients.nameOf(b.p.clientId)) || b.at.localeCompare(a.at));
+  // status di slide = status Live / Closed yang dicapai (walau sesudahnya status berubah lagi)
+  const doneItem = (make) => (x, i) => ({ ...make(x.p, i), status: x.to, _done: x.at.slice(0, 10) });
   const slaRows = master.prlPriorities().map((pr) => {
     const list = prl.filter((p) => p.priority === pr && p.slaPermDue);
     const s = list.map((p) => sla.status(p).perm.key);
@@ -247,8 +246,8 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
       prl: prl.map(prlItem),
       // tiket yang Live / Closed dalam periode (dan batas 1 bulan) — sumber slide {{status=Live, Closed}},
       // walau tanggal lapor / mulainya di luar periode (sama dengan daftar Jira Live / Closed)
-      projectDone: done.filter((p) => !sla.applies(p)).map(crItem),
-      prlDone: done.filter(sla.applies).map(prlItem),
+      projectDone: done.filter((x) => !sla.applies(x.p)).map(doneItem(crItem)),
+      prlDone: done.filter((x) => sla.applies(x.p)).map(doneItem(prlItem)),
       live: live.map((x, i) => ({ no: i + 1, jira: x.p.jiraNo || x.p.code, nama: x.p.title || x.p.outstanding || '', client: clients.nameOf(x.p.clientId), tipe: x.p.type || '', pic_mlpt: x.p.picMlpt || '', status_awal: x.from, status_akhir: x.to, alur: x.path, tanggal: dl(x.at) })),
       update: updates.map(({ h, p }, i) => ({ no: i + 1, tanggal: dl(h.createdAt), jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), status: p.status || '', isi: h.note, oleh: h.byEmail || '' })),
       status: master.statusNames().map((n) => ({ nama: n, jumlah: rows.filter((p) => p.status === n).length })).filter((r) => r.jumlah),
