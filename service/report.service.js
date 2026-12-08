@@ -57,7 +57,7 @@ const C = {
   slaSummary: ['Client', 'Prioritas', 'Jumlah PRL', 'Sementara - Tercapai', 'Sementara - Terlambat', 'Sementara - Lewat SLA (belum selesai)', 'Sementara - Berjalan', 'Sementara - % Tercapai', 'Permanen - Tercapai', 'Permanen - Terlambat', 'Permanen - Lewat SLA (belum selesai)', 'Permanen - Berjalan', 'Permanen - % Tercapai'],
   slaDetail: ['No', 'ID Project', 'Client', 'No Jira', 'Nama PRL', 'Prioritas', 'PIC MLPT', 'Waktu Lapor', 'SLA Sementara', 'Batas Sementara', 'Selesai Sementara', 'Durasi Sementara (jam)', 'Status SLA Sementara', 'SLA Permanen', 'Batas Permanen', 'Selesai Permanen', 'Durasi Permanen (jam)', 'Status SLA Permanen', 'Status Tiket'],
   slaRules: ['Client', 'Prioritas', 'Solusi Sementara', 'Solusi Permanen', 'Sumber'],
-  liveDetail: ['No', 'ID Project', 'Client', 'Tipe', 'No Jira', 'Link Jira', 'Nama Project', 'Modul', 'PIC Bank', 'PIC MLPT', 'Status Sebelumnya', 'Berubah Menjadi', 'Tanggal Berubah', 'Diubah Oleh', 'Status Sekarang', 'Date', 'Target', 'Selesai Aktual', 'Mandays', 'Revenue', 'Sumber Tanggal'],
+  liveDetail: ['No', 'ID Project', 'Client', 'Tipe', 'No Jira', 'Link Jira', 'Nama Project', 'Modul', 'PIC Bank', 'PIC MLPT', 'Status Awal', 'Status Akhir', 'Alur Status', 'Tanggal Berubah', 'Diubah Oleh', 'Status Sekarang', 'Date', 'Target', 'Selesai Aktual', 'Mandays', 'Revenue', 'Sumber Tanggal'],
 };
 
 /** Sheet & kolom tiap laporan. Kolom "kunci" (mis. Client / ID Project) selalu ikut. */
@@ -368,9 +368,10 @@ export function defaultLiveStatuses() {
 
 /**
  * Tiket yang status-nya BERUBAH menjadi salah satu `statuses` dalam periode {from, to}.
+ * Satu baris per tiket: status awal (sebelum perubahan pertama dalam periode) → status terakhir
+ * yang dicapai dari `statuses`, plus alur lengkapnya (mis. Waiting UAT → UAT → Live).
  * Sumber: History Update (perubahan field Status). Tiket tanpa catatan perubahan tapi status
  * sekarang termasuk & Selesai Aktual dalam periode ikut dihitung (sumber: Selesai Aktual).
- * Satu baris per tiket per status (perubahan terakhir dalam periode).
  */
 export function liveChanges({ clientId = '', from = '', to = '', statuses = [] } = {}) {
   const want = new Set(statuses.length ? statuses : defaultLiveStatuses());
@@ -379,19 +380,21 @@ export function liveChanges({ clientId = '', from = '', to = '', statuses = [] }
     .list()
     .filter((p) => !clientId || p.clientId === clientId)
     .forEach((p) => {
-      const seen = new Set();
-      projects.history(p.id).forEach((h) => {
-        // history urut terbaru dulu → ambil perubahan terakhir per status
-        (h.changes || []).forEach((c) => {
-          if (c.field !== 'status' || !want.has(c.to) || seen.has(c.to)) return;
-          if (!inRange(h.createdAt.slice(0, 10), { from, to })) return;
-          seen.add(c.to);
-          out.push({ p, from: c.from === '-' ? '' : c.from, to: c.to, at: h.createdAt, by: h.byEmail, source: 'History status' });
-        });
-      });
-      if (!seen.size && want.has(p.status) && p.endDate && inRange(p.endDate, { from, to }) &&
-        !projects.history(p.id).some((h) => (h.changes || []).some((c) => c.field === 'status' && c.to === p.status)))
-        out.push({ p, from: '', to: p.status, at: p.endDate, by: '', source: 'Selesai Aktual' });
+      const all = projects
+        .history(p.id)
+        .flatMap((h) => (h.changes || []).filter((c) => c.field === 'status').map((c) => ({ ...c, at: h.createdAt, by: h.byEmail })))
+        .sort((x, y) => x.at.localeCompare(y.at)); // urut lama → baru
+      const inPeriod = all.filter((c) => inRange(c.at.slice(0, 10), { from, to }));
+      const hits = inPeriod.filter((c) => want.has(c.to));
+      if (hits.length) {
+        const last = hits[hits.length - 1];
+        const first = inPeriod[0].from === '-' ? '' : inPeriod[0].from;
+        const path = [first, ...inPeriod.filter((c) => c.at <= last.at).map((c) => c.to)].filter(Boolean);
+        out.push({ p, from: first, to: last.to, at: last.at, by: last.by, path: path.filter((x, i) => x !== path[i - 1]).join(' → '), source: 'History status' });
+        return;
+      }
+      if (want.has(p.status) && p.endDate && inRange(p.endDate, { from, to }) && !all.some((c) => c.to === p.status))
+        out.push({ p, from: '', to: p.status, at: p.endDate, by: '', path: p.status, source: 'Selesai Aktual' });
     });
   return out.sort((a, b) => clients.nameOf(a.p.clientId).localeCompare(clients.nameOf(b.p.clientId)) || b.at.localeCompare(a.at));
 }
@@ -430,8 +433,9 @@ export async function liveReport(filter, choice = {}) {
     Modul: x.p.module,
     'PIC Bank': x.p.picBank,
     'PIC MLPT': x.p.picMlpt,
-    'Status Sebelumnya': x.from,
-    'Berubah Menjadi': x.to,
+    'Status Awal': x.from,
+    'Status Akhir': x.to,
+    'Alur Status': x.path,
     'Tanggal Berubah': D(x.at),
     'Diubah Oleh': x.by,
     'Status Sekarang': x.p.status,
