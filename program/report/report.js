@@ -166,7 +166,7 @@ function renderExcel(el) {
         <section class="card report-card">
           <div class="report-card__icon">🚀</div>
           <h3>Laporan Jira Live / Closed</h3>
-          <p class="muted small">Jira yang <b>berubah status</b> menjadi status di bawah selama periode (tanggal dari History Update; tanpa history memakai Selesai Aktual). Sheet: Ringkasan per client · Daftar Jira (status sebelumnya → sesudah, tanggal berubah, oleh). Filter Status di atas tidak dipakai.</p>
+          <p class="muted small">Jira yang <b>berubah status</b> menjadi status di bawah selama periode (tanggal dari History Update; tanpa history memakai Selesai Aktual). Sheet: Ringkasan per client · Daftar Jira (1 baris per Jira: status awal → status akhir & alurnya, tanggal berubah, oleh). Filter Status di atas tidak dipakai.</p>
           <div class="chips" data-live-status>
             ${report.liveStatusChoices().map((n) => `<label class="chip check small"><input type="checkbox" value="${esc(n)}" ${liveSel.has(n) ? 'checked' : ''} /> ${esc(n)}</label>`).join('')}
           </div>
@@ -187,7 +187,7 @@ function renderExcel(el) {
       sessionStorage.setItem(KEY, JSON.stringify(f));
       const live = liveSel.size ? report.liveChanges({ ...f, statuses: f.liveStatuses }) : [];
       const per = f.liveStatuses.map((n) => `${number(live.filter((x) => x.to === n).length)} ${esc(n)}`).join(' · ');
-      el.querySelector('[data-count-live]').innerHTML = liveSel.size ? `<b>${number(new Set(live.map((x) => x.p.id)).size)}</b> Jira${per ? ` · ${per}` : ''}` : '<span class="text-red">Pilih minimal satu status</span>';
+      el.querySelector('[data-count-live]').innerHTML = liveSel.size ? `<b>${number(live.length)}</b> Jira${per ? ` · ${per}` : ''}` : '<span class="text-red">Pilih minimal satu status</span>';
     };
     form.addEventListener('change', refresh);
     el.querySelectorAll('[data-live-status] input').forEach((c) =>
