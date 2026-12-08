@@ -121,7 +121,7 @@ export default {
       return `
         <div class="small meeting-act__name" title="${esc(a.title)}"><b>${esc(actLabel(a))}</b> <span class="${late ? 'text-red' : 'muted'}">· s/d ${dateLabel(a.planEnd)}${late ? ' ⚠' : ''}</span></div>
         <div class="meeting-act__ctl" data-aid="${esc(a.id)}">
-          <select class="input input--sm" data-act-status>${options(master.ACTIVITY_STATUS, a.status, { valueKey: 'key', labelKey: 'label' })}</select>
+          <select class="input input--sm" data-act-status data-nosearch>${options(master.ACTIVITY_STATUS, a.status, { valueKey: 'key', labelKey: 'label' })}</select>
           <input class="input input--sm num" type="number" min="0" max="100" step="10" data-act-progress value="${esc(a.progress || 0)}" title="Progress %" /><span class="small muted">%</span>
         </div>`;
     };
@@ -159,7 +159,7 @@ export default {
                     </td>
                     <td><input class="input input--sm meeting-pic" data-pic list="pm-meeting-pics" value="${esc(p.picMlpt || '')}" placeholder="PIC MLPT" /></td>
                     <td><input class="input input--sm meeting-pic" data-pic-bank list="pm-meeting-bank-${esc(p.clientId)}" value="${esc(p.picBank || '')}" placeholder="PIC Bank" /></td>
-                    <td><select class="input input--sm" data-status>${options(master.statusNames(), p.status)}</select></td>
+                    <td><select class="input input--sm" data-status data-nosearch>${options(master.statusNames(), p.status)}</select></td>
                     <td class="meeting-act" data-act-cell>${actCell(p)}</td>
                     <td><textarea class="input meeting-note" rows="1" data-note placeholder="Ketik update…" title="Enter = simpan & lanjut · Shift+Enter = baris baru"></textarea></td>
                     <td data-last>${lastCell(p)}</td>

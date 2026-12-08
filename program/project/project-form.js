@@ -92,7 +92,7 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
             ${field('Uniq ID Project', text('code', p.code, `placeholder="Otomatis: ${projects.nextCode(p.date || today())}"`))}
             ${field('Project ID Sistem', text('systemId', p.systemId))}
             ${field('Nama Project', text('title', p.title, 'placeholder="Deskripsi singkat"'), 'span-2')}
-            ${field('Client *', `<select class="input" name="clientId" required>${options(clientList, p.clientId, { valueKey: 'id', labelKey: (c) => `${c.code} — ${c.name}`, empty: 'Pilih client' })}</select>`)}
+            ${field('Client *', `<select class="input" name="clientId" required data-search>${options(clientList, p.clientId, { valueKey: 'id', labelKey: (c) => `${c.code} — ${c.name}`, empty: 'Pilih client' })}</select>`)}
             ${field('Tipe *', `<select class="input" name="type" required>${options(master.types(), p.type, { empty: 'Pilih tipe' })}</select>`)}
             ${field('Modul', `<input class="input" name="module" list="pm-modules" value="${esc(p.module || '')}" /><datalist id="pm-modules">${options(master.modules())}</datalist>`)}
             ${field('Date', date('date', p.date))}
