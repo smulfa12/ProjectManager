@@ -135,12 +135,13 @@ const num = (v) => (Number(v) ? number(v) : '0');
  * Data laporan. Untuk "Semua client" ikut dibuat data per client (perClient) — dipakai slide
  * bertanda {{per_client}} dan list {{client.*}}.
  */
-export function buildData(filter, liveStatuses = []) {
-  const data = buildOne(filter, liveStatuses);
+export function buildData(filter, liveStatuses = [], { recentMonths = 0 } = {}) {
+  const cutoff = recentCutoff(filter, recentMonths);
+  const data = buildOne(filter, liveStatuses, cutoff);
   const ids = filter.clientId
     ? [filter.clientId]
-    : [...new Set([...report.select(filter).map((p) => p.clientId), ...report.liveChanges({ ...filter, statuses: liveStatuses }).map((x) => x.p.clientId), ...attention.forReport(filter).map((a) => a.clientId)])].sort((a, b) => clients.nameOf(a).localeCompare(clients.nameOf(b)));
-  const per = filter.clientId ? [data] : ids.map((cid) => buildOne({ ...filter, clientId: cid }, liveStatuses));
+    : [...new Set([...report.select(filter).map((p) => p.clientId), ...report.liveChanges({ ...filter, statuses: liveStatuses }).filter((x) => !cutoff || x.at.slice(0, 10) >= cutoff).map((x) => x.p.clientId), ...attention.forReport(filter).map((a) => a.clientId)])].sort((a, b) => clients.nameOf(a).localeCompare(clients.nameOf(b)));
+  const per = filter.clientId ? [data] : ids.map((cid) => buildOne({ ...filter, clientId: cid }, liveStatuses, cutoff));
   data.perClient = filter.clientId ? [] : per;
   data.scalars.jumlah_client = num(ids.length);
   data.lists.client = per.map((d, i) => ({ no: i + 1, nama: d.scalars.client, kode: clients.get(ids[i])?.code || '', ...Object.fromEntries(['total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'jumlah_attention', 'mandays', 'revenue', 'gross_profit'].map((k) => [k, d.scalars[k]])) }));
@@ -151,16 +152,40 @@ export function buildData(filter, liveStatuses = []) {
   return data;
 }
 
-function buildOne(filter, liveStatuses = []) {
+/**
+ * Batas tanggal "N bulan terakhir" untuk slide Jira Live / Closed: dihitung mundur dari akhir
+ * periode laporan (atau hari ini bila akhir periode kosong / di masa depan). '' = tanpa batas.
+ */
+export function recentCutoff(filter = {}, months = 0) {
+  if (!months) return '';
+  const ref = filter.to && filter.to < today() ? filter.to : today();
+  const d = new Date(`${ref}T00:00:00`);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - months);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Status yang berarti sudah Live / Closed / selesai. */
+const isFinishStatus = (n) => master.isClosed(n) || /^(live|clos)/i.test(String(n || '').trim());
+
+/** Tanggal tiket mencapai status sekarang (perubahan status terakhir di History; cadangan: Selesai Aktual). */
+function reachedAt(p) {
+  const h = projects.history(p.id).find((x) => (x.changes || []).some((c) => c.field === 'status' && c.to === p.status));
+  return (h?.createdAt || p.endDate || p.updatedAt || '').slice(0, 10);
+}
+
+function buildOne(filter, liveStatuses = [], cutoff = '') {
   const rows = report.select(filter);
   const att = attention.forReport(filter);
   const prl = rows.filter(sla.applies);
   const cr = rows.filter((p) => !sla.applies(p));
   const sum = (list, f) => list.reduce((s, p) => s + (Number(p[f]) || 0), 0);
-  const live = report.liveChanges({ ...filter, statuses: liveStatuses });
+  const live = report.liveChanges({ ...filter, statuses: liveStatuses }).filter((x) => !cutoff || x.at.slice(0, 10) >= cutoff);
   const base = (p, i) => {
     const lu = lastUpdate(p);
-    return { no: i + 1, jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), tipe: p.type || '', modul: p.module || '', pic_bank: p.picBank || '', pic_mlpt: p.picMlpt || '', status: p.status || '', submit: dl(submitOf(p).date), update: lu?.note || p.remark || '', tgl_update: lu ? dl(lu.createdAt) : '' };
+    return { no: i + 1, jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), tipe: p.type || '', modul: p.module || '', pic_bank: p.picBank || '', pic_mlpt: p.picMlpt || '', status: p.status || '', _done: isFinishStatus(p.status) ? reachedAt(p) : '', submit: dl(submitOf(p).date), update: lu?.note || p.remark || '', tgl_update: lu ? dl(lu.createdAt) : '' };
   };
   const updates = rows
     .flatMap((p) => projects.history(p.id).filter((h) => h.action === 'note' && h.note && inRange(h.createdAt.slice(0, 10), filter)).map((h) => ({ h, p })))
@@ -175,6 +200,7 @@ function buildOne(filter, liveStatuses = []) {
 
   return {
     clientId: filter.clientId || '',
+    cutoff,
     scalars: {
       client: filter.clientId ? clients.nameOf(filter.clientId) : 'Semua client',
       periode: `${filter.from ? dateLabel(filter.from) : 'awal'} s/d ${filter.to ? dateLabel(filter.to) : 'sekarang'}`,
@@ -246,7 +272,9 @@ export function matchStatuses(words) {
 function byStatus(g, statuses) {
   if (!statuses) return g;
   const set = new Set(statuses);
-  const renum = (list) => list.filter((x) => set.has(x.status)).map((x, i) => ('no' in x ? { ...x, no: i + 1 } : x));
+  // slide Live / Closed: hanya yang Live / Closed sejak batas tanggal (mis. 1 bulan terakhir)
+  const recent = (x) => !g.cutoff || !x._done || x._done >= g.cutoff;
+  const renum = (list) => list.filter((x) => set.has(x.status) && recent(x)).map((x, i) => ('no' in x ? { ...x, no: i + 1 } : x));
   const lists = { ...g.lists, project: renum(g.lists.project), prl: renum(g.lists.prl), update: renum(g.lists.update) };
   return { ...g, lists, scalars: { ...g.scalars, status_filter: statuses.join(', ') || '(status tidak ditemukan)', jumlah_project: num(lists.project.length), jumlah_prl: num(lists.prl.length) } };
 }
