@@ -7,6 +7,7 @@ import * as master from '../../service/master.service.js';
 import { esc, openModal, options, bindMoneyInput, moneyValue, toast, formData } from '../../service/ui.service.js';
 import { parseNumber, rupiah, dateLabel } from '../../service/format.service.js';
 import * as maintenance from '../../service/maintenance.service.js';
+import * as periodSvc from '../../service/period.service.js';
 
 export function openClientForm({ id = '', onSaved } = {}) {
   const c = id ? clients.get(id) : { active: true };
@@ -40,6 +41,7 @@ export function openClientForm({ id = '', onSaved } = {}) {
         <fieldset>
           <legend>💼 Kontrak Maintenance — periode berjalan</legend>
           <div class="form-grid">
+            <label class="field"><span>PID (Project ID)</span><input class="input" name="maintenancePid" value="${esc(id ? periodSvc.currentPid(c) : '')}" placeholder="PID kontrak maintenance" /></label>
             <label class="field"><span>Tanggal Kontrak (mulai)</span><input class="input" type="date" name="contractDate" value="${esc(c.contractDate || '')}" /></label>
             <label class="field"><span>Akhir Kontrak</span><input class="input" type="date" name="contractEnd" value="${esc(c.contractEnd || '')}" /></label>
             <label class="field"><span>Harga Maintenance / tahun (${new Date().getFullYear()})</span><input class="input num" name="maintenancePrice" data-money value="${moneyValue(c.maintenancePrice)}" /></label>

@@ -6,6 +6,7 @@
  * Plus pemakaian free mandays, revenue & project per client.
  */
 import * as clients from '../../service/client.service.js';
+import * as periodSvc from '../../service/period.service.js';
 import * as auth from '../../service/auth.service.js';
 import { esc, pageHeader, tabs, bindTabs, emptyState, progressBar, badge, bindMoneyInput, moneyValue, attempt, confirmDialog, statCard, toast } from '../../service/ui.service.js';
 import { rupiah, rupiahShort, number, md, dateLabel, daysUntil, parseNumber, pct } from '../../service/format.service.js';
@@ -41,7 +42,7 @@ function overview(list) {
               ${progressBar(Math.min(m.freePct, 100), usageTone(m.freePct))}
               ${(() => {
                 const ms = maintenance.summary(c);
-                return ms.hasContract && ms.tcv ? `<div class="row-between small"><span>Maintenance ${ms.year}</span><b>${rupiahShort(ms.yearAmount)} · ${ms.status}</b></div>` : '';
+                return ms.hasContract && ms.tcv ? `<div class="row-between small"><span>Maintenance ${ms.year}${periodSvc.currentPid(c) ? ` · PID ${esc(periodSvc.currentPid(c))}` : ''}</span><b>${rupiahShort(ms.yearAmount)} · ${ms.status}</b></div>` : '';
               })()}
               ${m.grace.map((g) => `<div class="row-between small text-amber"><span>⏳ Grace periode lalu</span><b>sisa ${number(g.remaining)} MD s/d ${dateLabel(g.period.graceEnd)}</b></div>`).join('')}
               <div class="row-between small"><span>Waived</span><b>${number(m.waivedMandays)} MD · ${m.waivedProjects.length} project</b></div>
@@ -115,7 +116,7 @@ function maintenanceTable(list) {
     <div class="card card--flush"><div class="table-wrap">
       <table class="table">
         <thead><tr>
-          <th>Client</th><th>Periode Kontrak</th><th class="num">Lama</th>
+          <th>Client</th><th>PID</th><th>Periode Kontrak</th><th class="num">Lama</th>
           <th class="num">Harga Maintenance / tahun (${year})</th><th class="num">Nilai Kontrak (TCV)</th>
           <th class="num">Amortisasi / bulan</th><th class="num">Diakui ${year}</th><th class="num">YTD</th>
           <th style="width:12%">Terakui s/d hari ini</th><th>Status</th><th></th>
@@ -125,6 +126,7 @@ function maintenanceTable(list) {
             .map(({ c, s }) => `
             <tr>
               <td class="nowrap" title="${esc(c.name)}"><span class="badge tone-gray">${esc(c.code)}</span> <b>${esc(c.name)}</b></td>
+              <td class="nowrap">${periodSvc.currentPid(c) ? esc(periodSvc.currentPid(c)) : '<span class="muted">-</span>'}</td>
               <td class="nowrap">${s.hasContract ? `${dateLabel(s.start)} – ${dateLabel(s.end)}${s.defaultEnd ? ' <small class="muted">(1 th)</small>' : ''}` : '<span class="muted">Tanggal kontrak kosong</span>'}</td>
               <td class="num nowrap">${s.hasContract ? `${s.months} bln` : '-'}</td>
               <td class="num"><input class="input input--sm num input--money" data-money data-m="maintenancePrice" data-id="${esc(c.id)}" value="${moneyValue(c.maintenancePrice)}" ${editable ? '' : 'disabled'} /></td>

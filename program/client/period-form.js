@@ -1,6 +1,6 @@
 /**
  * Form Periode Maintenance (modal) — tambah periode baru / edit periode client:
- * mulai–selesai, grace period free mandays, kuota free mandays, harga & TCV maintenance, catatan.
+ * mulai–selesai, PID, grace period free mandays, kuota free mandays, harga & TCV maintenance, catatan.
  */
 import * as periodSvc from '../../service/period.service.js';
 import * as maintenance from '../../service/maintenance.service.js';
@@ -25,7 +25,8 @@ export function openPeriodForm({ client, periodId = '', onSaved } = {}) {
           <label class="field"><span>Grace berakhir</span><input class="input" type="date" name="graceEnd" value="${esc(p.graceEnd || '')}" /></label>
           <label class="field"><span>Harga Maintenance / tahun</span><input class="input num" name="maintenancePrice" data-money value="${moneyValue(p.maintenancePrice)}" /></label>
           <label class="field"><span>Nilai Kontrak (TCV)</span><input class="input num" name="maintenanceTcv" data-money value="${moneyValue(p.maintenanceTcv)}" placeholder="otomatis" /></label>
-          <label class="field span-4"><span>Catatan</span><input class="input" name="note" value="${esc(p.note || '')}" placeholder="cth. Addendum kontrak 2027" /></label>
+          <label class="field span-2"><span>PID (Project ID kontrak)</span><input class="input" name="pid" value="${esc(p.pid || '')}" placeholder="cth. PID kontrak maintenance" /></label>
+          <label class="field span-2"><span>Catatan</span><input class="input" name="note" value="${esc(p.note || '')}" placeholder="cth. Addendum kontrak 2027" /></label>
           <div class="field span-4"><p class="small muted" data-hint></p></div>
         </div>
         <div class="form-actions">
