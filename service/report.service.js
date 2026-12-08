@@ -2,6 +2,7 @@
  * Report Service — data Laporan Excel:
  *  1. Laporan Progress Project & PRL
  *  2. Laporan SLA (PRL)
+ *  3. Laporan Jira Live / Closed (tiket yang berubah status menjadi Live/Closed dalam periode)
  * Data mengikuti hak akses user (client yang di-handle) dan filter laporan.
  */
 import * as projects from './project.service.js';
@@ -56,10 +57,16 @@ const C = {
   slaSummary: ['Client', 'Prioritas', 'Jumlah PRL', 'Sementara - Tercapai', 'Sementara - Terlambat', 'Sementara - Lewat SLA (belum selesai)', 'Sementara - Berjalan', 'Sementara - % Tercapai', 'Permanen - Tercapai', 'Permanen - Terlambat', 'Permanen - Lewat SLA (belum selesai)', 'Permanen - Berjalan', 'Permanen - % Tercapai'],
   slaDetail: ['No', 'ID Project', 'Client', 'No Jira', 'Nama PRL', 'Prioritas', 'PIC MLPT', 'Waktu Lapor', 'SLA Sementara', 'Batas Sementara', 'Selesai Sementara', 'Durasi Sementara (jam)', 'Status SLA Sementara', 'SLA Permanen', 'Batas Permanen', 'Selesai Permanen', 'Durasi Permanen (jam)', 'Status SLA Permanen', 'Status Tiket'],
   slaRules: ['Client', 'Prioritas', 'Solusi Sementara', 'Solusi Permanen', 'Sumber'],
+  liveDetail: ['No', 'ID Project', 'Client', 'Tipe', 'No Jira', 'Link Jira', 'Nama Project', 'Modul', 'PIC Bank', 'PIC MLPT', 'Status Sebelumnya', 'Berubah Menjadi', 'Tanggal Berubah', 'Diubah Oleh', 'Status Sekarang', 'Date', 'Target', 'Selesai Aktual', 'Mandays', 'Revenue', 'Sumber Tanggal'],
 };
 
 /** Sheet & kolom tiap laporan. Kolom "kunci" (mis. Client / ID Project) selalu ikut. */
 export function sheets(kind) {
+  if (kind === 'live')
+    return [
+      { name: 'Ringkasan', columns: ['Client', ...liveStatusChoices(), 'Total'], key: ['Client'] },
+      { name: 'Daftar Jira', columns: C.liveDetail, key: ['ID Project'] },
+    ];
   if (kind === 'sla')
     return [
       { name: 'Ringkasan SLA', columns: C.slaSummary, key: ['Client', 'Prioritas'] },
@@ -341,4 +348,102 @@ export async function slaReport(filter, choice = {}) {
 
   excel.download(wb, `Laporan-SLA-PRL-${fileSuffix(filter)}.xlsx`);
   return { prl: rows.length };
+}
+
+/* ---------- 3. Laporan Jira Live / Closed ---------- */
+
+/** Pilihan status untuk laporan Live/Closed: semua status (Live & Closed/Done di depan). */
+export function liveStatusChoices() {
+  const names = master.statusNames();
+  const prio = (n) => (/^live$/i.test(n) ? 0 : /^clos/i.test(n) ? 1 : master.isClosed(n) ? 2 : 3);
+  return [...names].sort((a, b) => prio(a) - prio(b));
+}
+
+/** Status bawaan yang dicentang: Live & Closed; bila tidak ada, status yang dianggap selesai. */
+export function defaultLiveStatuses() {
+  const names = master.statusNames();
+  const hit = names.filter((n) => /^live$/i.test(n) || /^clos(ed|e)?$/i.test(n));
+  return hit.length ? hit : names.filter((n) => master.isClosed(n));
+}
+
+/**
+ * Tiket yang status-nya BERUBAH menjadi salah satu `statuses` dalam periode {from, to}.
+ * Sumber: History Update (perubahan field Status). Tiket tanpa catatan perubahan tapi status
+ * sekarang termasuk & Selesai Aktual dalam periode ikut dihitung (sumber: Selesai Aktual).
+ * Satu baris per tiket per status (perubahan terakhir dalam periode).
+ */
+export function liveChanges({ clientId = '', from = '', to = '', statuses = [] } = {}) {
+  const want = new Set(statuses.length ? statuses : defaultLiveStatuses());
+  const out = [];
+  projects
+    .list()
+    .filter((p) => !clientId || p.clientId === clientId)
+    .forEach((p) => {
+      const seen = new Set();
+      projects.history(p.id).forEach((h) => {
+        // history urut terbaru dulu → ambil perubahan terakhir per status
+        (h.changes || []).forEach((c) => {
+          if (c.field !== 'status' || !want.has(c.to) || seen.has(c.to)) return;
+          if (!inRange(h.createdAt.slice(0, 10), { from, to })) return;
+          seen.add(c.to);
+          out.push({ p, from: c.from === '-' ? '' : c.from, to: c.to, at: h.createdAt, by: h.byEmail, source: 'History status' });
+        });
+      });
+      if (!seen.size && want.has(p.status) && p.endDate && inRange(p.endDate, { from, to }) &&
+        !projects.history(p.id).some((h) => (h.changes || []).some((c) => c.field === 'status' && c.to === p.status)))
+        out.push({ p, from: '', to: p.status, at: p.endDate, by: '', source: 'Selesai Aktual' });
+    });
+  return out.sort((a, b) => clients.nameOf(a.p.clientId).localeCompare(clients.nameOf(b.p.clientId)) || b.at.localeCompare(a.at));
+}
+
+export async function liveReport(filter, choice = {}) {
+  const pick = picker('live', choice);
+  const statuses = filter.statuses?.length ? filter.statuses : defaultLiveStatuses();
+  const list = liveChanges({ ...filter, statuses });
+  const wb = await excel.workbook();
+
+  const byClient = new Map();
+  list.forEach((x) => {
+    const r = byClient.get(x.p.clientId) || Object.fromEntries([['Client', clients.nameOf(x.p.clientId)], ...liveStatusChoices().map((n) => [n, 0]), ['Total', 0]]);
+    r[x.to] += 1;
+    r.Total += 1;
+    byClient.set(x.p.clientId, r);
+  });
+  const summary = [...byClient.values()];
+  if (summary.length) summary.push(summary.reduce((t, r) => (Object.keys(r).forEach((k) => k !== 'Client' && (t[k] = (t[k] || 0) + r[k])), t), { Client: 'TOTAL' }));
+  const sumCols = ['Client', ...liveStatusChoices().filter((n) => statuses.includes(n)), 'Total'];
+  if (pick.has('Ringkasan'))
+    excel.addSheet(wb, 'Ringkasan', summary, {
+      only: pick.only('Ringkasan').filter((c) => sumCols.includes(c)),
+      title: [...titleLines(`LAPORAN JIRA BERUBAH STATUS: ${statuses.join(' / ').toUpperCase()}`, filter), 'Periode = tanggal status berubah (History Update); tanpa history memakai Selesai Aktual.'],
+      columns: ['Client'],
+    });
+
+  const rows = list.map((x, i) => ({
+    No: i + 1,
+    'ID Project': x.p.code,
+    Client: clients.nameOf(x.p.clientId),
+    Tipe: x.p.type,
+    'No Jira': x.p.jiraNo,
+    'Link Jira': projects.jiraUrl(x.p),
+    'Nama Project': x.p.title || x.p.outstanding,
+    Modul: x.p.module,
+    'PIC Bank': x.p.picBank,
+    'PIC MLPT': x.p.picMlpt,
+    'Status Sebelumnya': x.from,
+    'Berubah Menjadi': x.to,
+    'Tanggal Berubah': D(x.at),
+    'Diubah Oleh': x.by,
+    'Status Sekarang': x.p.status,
+    Date: D(x.p.date),
+    Target: D(x.p.target),
+    'Selesai Aktual': D(x.p.endDate),
+    Mandays: master.isNoCost(x.p.type) ? '' : Number(x.p.mandays) || 0,
+    Revenue: master.isNoCost(x.p.type) ? '' : Number(x.p.revenue) || 0,
+    'Sumber Tanggal': x.source,
+  }));
+  if (pick.has('Daftar Jira')) excel.addSheet(wb, 'Daftar Jira', rows, { only: pick.only('Daftar Jira'), columns: ['ID Project'], widths: { 'Nama Project': 45, 'Link Jira': 30 } });
+
+  excel.download(wb, `Laporan-Jira-${statuses.join('-').replace(/\s+/g, '')}-${fileSuffix(filter)}.xlsx`);
+  return { total: rows.length };
 }
