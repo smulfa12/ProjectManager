@@ -40,8 +40,8 @@ export function openActivityForm({ id = '', preset = {}, onSaved } = {}) {
       <form class="form" data-form>
         <div class="form-grid">
           <label class="field span-2"><span>Judul activity *</span><input class="input" name="title" required value="${esc(a.title || '')}" /></label>
-          <label class="field"><span>Project / Maintenance</span><select class="input" name="projectId">${scopeOpts()}</select></label>
-          <label class="field"><span>Member</span><select class="input" name="memberId" data-member>${memberOpts(scope)}</select></label>
+          <label class="field"><span>Project / Maintenance</span><select class="input" name="projectId" data-search>${scopeOpts()}</select></label>
+          <label class="field"><span>Member</span><select class="input" name="memberId" data-member data-search>${memberOpts(scope)}</select></label>
           <label class="field span-4"><span>Deskripsi</span><textarea class="input" name="description" rows="2">${esc(a.description || '')}</textarea></label>
         </div>
         <fieldset>

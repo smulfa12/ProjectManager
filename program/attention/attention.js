@@ -31,8 +31,8 @@ export function openAttentionForm({ id = '', clientId = '', onSaved } = {}) {
     body: `
       <form class="form" data-form>
         <div class="form-grid">
-          <label class="field span-2"><span>Client *</span><select class="input" name="clientId" required>${options(clientList, a.clientId, { valueKey: 'id', labelKey: 'name', empty: 'Pilih client' })}</select></label>
-          <label class="field span-2"><span>Terkait tiket (opsional)</span><select class="input" name="projectId" data-projects>${projectOpts(a.clientId)}</select></label>
+          <label class="field span-2"><span>Client *</span><select class="input" name="clientId" required data-search>${options(clientList, a.clientId, { valueKey: 'id', labelKey: 'name', empty: 'Pilih client' })}</select></label>
+          <label class="field span-2"><span>Terkait tiket (opsional)</span><select class="input" name="projectId" data-projects data-search>${projectOpts(a.clientId)}</select></label>
           <label class="field span-4"><span>Judul *</span><input class="input" name="title" required value="${esc(a.title || '')}" placeholder="cth. Bank minta percepatan Live sebelum akhir bulan" /></label>
           <label class="field span-2"><span>Detail / kondisi</span><textarea class="input" name="detail" rows="4">${esc(a.detail || '')}</textarea></label>
           <label class="field span-2"><span>Tindak lanjut / next step</span><textarea class="input" name="action" rows="4">${esc(a.action || '')}</textarea></label>

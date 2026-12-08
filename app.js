@@ -11,6 +11,7 @@ import { createRouter } from './service/router.service.js';
 import { initAuth, needsLogin } from './service/auth.service.js';
 import { isUserBusy } from './service/ui.service.js';
 import { setupShell, highlightNav, canOpen } from './program/shell.js';
+import { autoCombo } from './service/combo.service.js';
 
 // Login
 import login from './program/login.js';
@@ -49,6 +50,8 @@ const oldActivityReport = { path: '/my-report', title: 'Laporan', render: () => 
 const MODULES = [login, dashboard, inquiry, projectList, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, attentionPage, slaSetting, sdlcSetting, trend, report, oldActivityReport, reminder, settings];
 
 setupShell();
+// dropdown dengan banyak pilihan (project/No Jira, client, member, …) bisa dicari di semua menu
+autoCombo(document.body);
 
 // Input tanggal: tahun diketik 2 digit ("26" → 0026) otomatis jadi 2026 saat kolom ditinggalkan
 document.addEventListener('focusout', (e) => {

@@ -239,3 +239,20 @@ tr[data-open] { cursor: pointer; }
 .client-logo--empty { background: var(--surface-2, #f3f6ff); color: var(--primary); font-weight: 700; letter-spacing: .02em; padding: 0; }
 .logo-field { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
 .page-head__icon .client-logo { margin-right: 4px; }
+
+/* Dropdown yang bisa dicari (service/combo.service.js) */
+.combo { position: relative; display: block; min-width: 0; }
+.combo--sm { display: inline-block; vertical-align: middle; }
+.combo__native { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; opacity: 0; pointer-events: none; }
+.combo__input { width: 100%; padding-right: 28px; text-overflow: ellipsis; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7393' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; }
+.combo.is-open .combo__input { cursor: text; }
+.combo__list { position: fixed; z-index: 2000; max-height: 320px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-sm); box-shadow: var(--shadow-pop); padding: 4px; font-size: 13px; }
+.combo__opt { padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combo__opt.is-active { background: var(--primary-soft); }
+.combo__opt.is-selected { font-weight: 600; color: var(--primary); }
+.combo__opt.is-empty { color: var(--muted); }
+.combo__opt mark { background: #fff3b0; color: inherit; border-radius: 2px; padding: 0 1px; }
+.combo__group { padding: 8px 10px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.combo__none { padding: 10px; color: var(--muted); }
