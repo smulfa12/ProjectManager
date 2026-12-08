@@ -10,6 +10,7 @@
 import * as report from '../../service/report.service.js';
 import * as clients from '../../service/client.service.js';
 import * as ppt from '../../service/ppt.service.js';
+import * as master from '../../service/master.service.js';
 import { pageHeader, options, toast, esc, openModal, tabs, bindTabs } from '../../service/ui.service.js';
 import { renderActivityReport } from '../activity-report/activity-report.js';
 import { number, periodRange } from '../../service/format.service.js';
@@ -184,6 +185,7 @@ function renderExcel(el) {
           <div class="row gap-sm wrap ppt-opts">
             <label class="field ppt-rows"><span>Maks baris tabel per slide</span><input class="input input--sm num" type="number" min="1" max="40" data-ppt-rows value="${esc(f.pptRows || 10)}" /></label>
             <label class="check small" title="Slide bertanda {{per_client}} diulang untuk tiap client (hanya saat Semua client)"><input type="checkbox" data-ppt-breakdown ${f.pptBreakdown === false ? '' : 'checked'} /> Breakdown per client (saat Semua client)</label>
+            <label class="check small" title="Slide ber-penanda {{status=…}} yang tidak punya tiket tidak dimasukkan"><input type="checkbox" data-ppt-skip ${f.pptSkipEmpty === false ? '' : 'checked'} /> Lewati slide status yang kosong</label>
           </div>
           <div class="row gap-sm wrap">
             <button class="btn btn--primary" data-ppt-dl>⬇ Download PPT</button>
@@ -272,6 +274,10 @@ function renderExcel(el) {
       f.pptBreakdown = e.target.checked;
       sessionStorage.setItem(KEY, JSON.stringify(f));
     });
+    el.querySelector('[data-ppt-skip]').addEventListener('change', (e) => {
+      f.pptSkipEmpty = e.target.checked;
+      sessionStorage.setItem(KEY, JSON.stringify(f));
+    });
     el.querySelector('[data-ppt-keys]').addEventListener('click', openKeys);
     el.querySelector('[data-ppt-dl]').addEventListener('click', async (e) => {
       const btn = e.currentTarget;
@@ -281,7 +287,7 @@ function renderExcel(el) {
       try {
         const t = await ppt.getTemplate();
         const data = t ? t.data : await (await fetch('style/assets/contoh-template-laporan.pptx')).arrayBuffer();
-        const res = await ppt.render(data, ppt.buildData({ ...f }, [...liveSel]), { maxRows: Number(f.pptRows) || 10, breakdown: f.pptBreakdown !== false });
+        const res = await ppt.render(data, ppt.buildData({ ...f }, [...liveSel]), { maxRows: Number(f.pptRows) || 10, breakdown: f.pptBreakdown !== false, skipEmpty: f.pptSkipEmpty !== false });
         ppt.download(res.blob, ppt.fileName(f));
         toast(`PPT dibuat: ${res.pages} slide`);
       } catch (err) {
@@ -314,6 +320,7 @@ function openKeys() {
         <li><b>Tabel</b> — buat tabel dengan baris judul + <b>satu baris contoh</b> berisi penanda list, mis. <code>{{project.jira}}</code> | <code>{{project.nama}}</code> | <code>{{project.status}}</code>. Baris itu diulang untuk setiap data; bila lebih dari "maks baris per slide", slide digandakan otomatis.</li>
         <li><b>Daftar / bullet</b> — satu paragraf berisi penanda list (di luar tabel), mis. <code>{{update.tanggal}} — {{update.jira}}: {{update.isi}}</code>, diulang per data.</li>
         <li><b>Breakdown per client</b> — ketik <code>{{per_client}}</code> di slide mana saja (mis. pojok slide). Saat filter <b>Semua client</b>, slide itu diulang untuk tiap client dan semua penanda di dalamnya berisi data client tersebut. Teks <code>{{per_client}}</code> hilang di hasil. Untuk tabel antar client pakai list <code>{{client.*}}</code>.</li>
+        <li><b>Slide per status</b> — ketik <code>{{status=Under Development, SIT}}</code> di slide: tabel/daftar project, PRL & update di slide itu hanya tiket dengan status tersebut. Kata yang sama persis dengan nama status dipakai persis (<code>Live</code> = Live saja), selain itu semua status yang mengandung kata itu (<code>UAT</code> = UAT In Progress, Waiting UAT, …). Judul bisa pakai <code>{{status_filter}}</code> & <code>{{jumlah_prl}}</code>.<br><span class="muted">Status saat ini: ${master.statusNames().map((n) => `<code>${esc(n)}</code>`).join(' ')}</span></li>
         <li>Satu baris tabel / paragraf hanya untuk satu list. Penanda yang salah ketik dibiarkan apa adanya, jadi mudah dicek.</li>
       </ul>
       <h4>Nilai tunggal</h4>
