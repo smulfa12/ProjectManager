@@ -181,7 +181,10 @@ function renderExcel(el) {
           <h3>Laporan PPT</h3>
           <p class="muted small">Isi template PowerPoint kantor dengan data sesuai filter di atas. Pasang <b>penanda</b> seperti <code>{{client}}</code> atau <code>{{project.nama}}</code> di template; tabel yang panjang otomatis lanjut ke slide berikutnya. Jira Live / Closed memakai status yang dicentang di kartu sebelah.</p>
           <p class="small" data-ppt-tpl></p>
-          <label class="field ppt-rows"><span>Maks baris tabel per slide</span><input class="input input--sm num" type="number" min="1" max="40" data-ppt-rows value="${esc(f.pptRows || 10)}" /></label>
+          <div class="row gap-sm wrap ppt-opts">
+            <label class="field ppt-rows"><span>Maks baris tabel per slide</span><input class="input input--sm num" type="number" min="1" max="40" data-ppt-rows value="${esc(f.pptRows || 10)}" /></label>
+            <label class="check small" title="Slide bertanda {{per_client}} diulang untuk tiap client (hanya saat Semua client)"><input type="checkbox" data-ppt-breakdown ${f.pptBreakdown === false ? '' : 'checked'} /> Breakdown per client (saat Semua client)</label>
+          </div>
           <div class="row gap-sm wrap">
             <button class="btn btn--primary" data-ppt-dl>⬇ Download PPT</button>
             <label class="btn btn--ghost">📤 Pilih template<input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" data-ppt-file hidden /></label>
@@ -265,6 +268,10 @@ function renderExcel(el) {
       f.pptRows = Math.max(1, Math.min(40, Number(e.target.value) || 10));
       sessionStorage.setItem(KEY, JSON.stringify(f));
     });
+    el.querySelector('[data-ppt-breakdown]').addEventListener('change', (e) => {
+      f.pptBreakdown = e.target.checked;
+      sessionStorage.setItem(KEY, JSON.stringify(f));
+    });
     el.querySelector('[data-ppt-keys]').addEventListener('click', openKeys);
     el.querySelector('[data-ppt-dl]').addEventListener('click', async (e) => {
       const btn = e.currentTarget;
@@ -274,7 +281,7 @@ function renderExcel(el) {
       try {
         const t = await ppt.getTemplate();
         const data = t ? t.data : await (await fetch('style/assets/contoh-template-laporan.pptx')).arrayBuffer();
-        const res = await ppt.render(data, ppt.buildData({ ...f }, [...liveSel]), { maxRows: Number(f.pptRows) || 10 });
+        const res = await ppt.render(data, ppt.buildData({ ...f }, [...liveSel]), { maxRows: Number(f.pptRows) || 10, breakdown: f.pptBreakdown !== false });
         ppt.download(res.blob, ppt.fileName(f));
         toast(`PPT dibuat: ${res.pages} slide`);
       } catch (err) {
@@ -306,6 +313,7 @@ function openKeys() {
         <li><b>Nilai tunggal</b> — di mana saja, mis. judul: <code>Laporan {{client}} periode {{periode}}</code></li>
         <li><b>Tabel</b> — buat tabel dengan baris judul + <b>satu baris contoh</b> berisi penanda list, mis. <code>{{project.jira}}</code> | <code>{{project.nama}}</code> | <code>{{project.status}}</code>. Baris itu diulang untuk setiap data; bila lebih dari "maks baris per slide", slide digandakan otomatis.</li>
         <li><b>Daftar / bullet</b> — satu paragraf berisi penanda list (di luar tabel), mis. <code>{{update.tanggal}} — {{update.jira}}: {{update.isi}}</code>, diulang per data.</li>
+        <li><b>Breakdown per client</b> — ketik <code>{{per_client}}</code> di slide mana saja (mis. pojok slide). Saat filter <b>Semua client</b>, slide itu diulang untuk tiap client dan semua penanda di dalamnya berisi data client tersebut. Teks <code>{{per_client}}</code> hilang di hasil. Untuk tabel antar client pakai list <code>{{client.*}}</code>.</li>
         <li>Satu baris tabel / paragraf hanya untuk satu list. Penanda yang salah ketik dibiarkan apa adanya, jadi mudah dicek.</li>
       </ul>
       <h4>Nilai tunggal</h4>

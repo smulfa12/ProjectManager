@@ -7,6 +7,8 @@
  *   {{live.jira}} … di paragraf biasa (bukan tabel)         → paragraf (bullet) diulang per data
  * Tabel yang barisnya melebihi "maks baris per slide" otomatis lanjut ke slide berikutnya
  * (slide digandakan dengan desain yang sama).
+ *   {{per_client}} di sebuah slide (Semua client + breakdown aktif)  → slide diulang per client,
+ *                                                                     isinya data client itu saja
  *
  * Library JSZip dimuat dari CDN saat dibutuhkan. Template disimpan di browser ini (IndexedDB),
  * tidak diunggah ke server.
@@ -94,6 +96,8 @@ export const SCALARS = {
   prl_lewat_sla: 'PRL lewat SLA permanen',
   jumlah_live: 'Jumlah Jira Live / Closed dalam periode',
   jumlah_update: 'Jumlah update (History) dalam periode',
+  jumlah_client: 'Jumlah client yang punya tiket dalam periode',
+  per_client: 'Tanda slide breakdown: slide diulang untuk tiap client (teks ini hilang di hasil)',
   mandays: 'Total mandays project/CR',
   revenue: 'Total revenue (Rp)',
   gross_profit: 'Total gross profit (Rp)',
@@ -104,6 +108,7 @@ export const LISTS = {
   prl: { label: 'PRL', fields: ['no', 'jira', 'nama', 'client', 'modul', 'prioritas', 'pic_bank', 'pic_mlpt', 'lapor', 'batas_sementara', 'sla_sementara', 'batas_permanen', 'sla_permanen', 'status', 'update', 'tgl_update'] },
   live: { label: 'Jira Live / Closed', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'pic_mlpt', 'status_awal', 'status_akhir', 'alur', 'tanggal'] },
   update: { label: 'History update dalam periode', fields: ['no', 'tanggal', 'jira', 'nama', 'client', 'status', 'isi', 'oleh'] },
+  client: { label: 'Ringkasan per client (Semua client)', fields: ['no', 'nama', 'kode', 'total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'mandays', 'revenue', 'gross_profit'] },
   status: { label: 'Jumlah tiket per status', fields: ['nama', 'jumlah'] },
   sla: { label: 'SLA PRL per prioritas', fields: ['prioritas', 'jumlah', 'tercapai', 'terlambat', 'lewat', 'berjalan', 'persen'] },
 };
@@ -114,7 +119,27 @@ const lastUpdate = (p) => projects.history(p.id).find((h) => h.action !== 'creat
 const dl = (v) => (v ? dateLabel(String(v).slice(0, 10)) : '');
 const num = (v) => (Number(v) ? number(v) : '0');
 
+/**
+ * Data laporan. Untuk "Semua client" ikut dibuat data per client (perClient) — dipakai slide
+ * bertanda {{per_client}} dan list {{client.*}}.
+ */
 export function buildData(filter, liveStatuses = []) {
+  const data = buildOne(filter, liveStatuses);
+  const ids = filter.clientId
+    ? [filter.clientId]
+    : [...new Set([...report.select(filter).map((p) => p.clientId), ...report.liveChanges({ ...filter, statuses: liveStatuses }).map((x) => x.p.clientId)])].sort((a, b) => clients.nameOf(a).localeCompare(clients.nameOf(b)));
+  const per = filter.clientId ? [data] : ids.map((cid) => buildOne({ ...filter, clientId: cid }, liveStatuses));
+  data.perClient = filter.clientId ? [] : per;
+  data.scalars.jumlah_client = num(ids.length);
+  data.lists.client = per.map((d, i) => ({ no: i + 1, nama: d.scalars.client, kode: clients.get(ids[i])?.code || '', ...Object.fromEntries(['total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'mandays', 'revenue', 'gross_profit'].map((k) => [k, d.scalars[k]])) }));
+  per.forEach((d) => {
+    d.scalars.jumlah_client = '1';
+    d.lists.client = [];
+  });
+  return data;
+}
+
+function buildOne(filter, liveStatuses = []) {
   const rows = report.select(filter);
   const prl = rows.filter(sla.applies);
   const cr = rows.filter((p) => !sla.applies(p));
@@ -142,6 +167,7 @@ export function buildData(filter, liveStatuses = []) {
       dari: filter.from ? dateLabel(filter.from) : '',
       sampai: filter.to ? dateLabel(filter.to) : '',
       tanggal: dateLabel(today()),
+      per_client: '',
       total_tiket: num(rows.length),
       total_cr: num(cr.length),
       total_prl: num(prl.length),
@@ -175,6 +201,7 @@ const NS_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
 const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const NS_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const NS_CT = 'http://schemas.openxmlformats.org/package/2006/content-types';
+const MARK_RE = /\{\{\s*per_client\s*\}\}/;
 const LIST_RE = /\{\{\s*(\w+)\.(\w+)\s*\}\}/g;
 const SCALAR_RE = /\{\{\s*(\w+)\s*\}\}/g;
 
@@ -250,6 +277,20 @@ function fillSlide(doc, data, chunks) {
   fill(doc.documentElement, data.scalars);
 }
 
+/** Slide bertanda {{per_client}}? Penanda dihapus; kotak teks yang jadi kosong ikut dihapus. */
+function takeMarker(doc) {
+  let found = false;
+  [...doc.getElementsByTagNameNS(NS_A, 't')].forEach((t) => {
+    if (!MARK_RE.test(t.textContent)) return;
+    found = true;
+    t.textContent = t.textContent.replace(new RegExp(MARK_RE.source, 'g'), '');
+    let sp = t.parentNode;
+    while (sp && sp.localName !== 'sp') sp = sp.parentNode;
+    if (sp && !textOf(sp).trim()) sp.remove();
+  });
+  return found;
+}
+
 /** Daftar list yang dipakai di TABEL slide ini (untuk lanjut ke slide berikutnya). */
 function tableLists(doc) {
   return [...new Set([...doc.getElementsByTagNameNS(NS_A, 'tr')].flatMap((tr) => listsIn(textOf(tr))))];
@@ -261,7 +302,7 @@ const chunk = (arr, n) => (arr.length ? Array.from({ length: Math.ceil(arr.lengt
  * Buat file .pptx dari template + data. maxRows = maks baris tabel per slide (lebih → slide lanjutan).
  * Mengembalikan Blob.
  */
-export async function render(templateData, data, { maxRows = 10 } = {}) {
+export async function render(templateData, data, { maxRows = 10, breakdown = true } = {}) {
   const JSZip = await loadZip();
   const zip = await JSZip.loadAsync(templateData);
   const presPath = 'ppt/presentation.xml';
@@ -280,6 +321,8 @@ export async function render(templateData, data, { maxRows = 10 } = {}) {
   let nextRid = Math.max(0, ...[...relById.keys()].map((k) => Number(/\d+/.exec(k)?.[0] || 0))) + 1;
   let pages = 0;
 
+  // 1) baca semua slide
+  const items = [];
   for (const sid of sldIds) {
     const rel = relById.get(sid.getAttributeNS(NS_R, 'id'));
     if (!rel) continue;
@@ -288,41 +331,70 @@ export async function render(templateData, data, { maxRows = 10 } = {}) {
     if (!xml) continue;
     const doc = parse(xml);
     mergeRuns(doc);
-    const paged = tableLists(doc)[0];
-    const parts = paged ? chunk(data.lists[paged] || [], Math.max(1, maxRows)) : [null];
+    const marked = takeMarker(doc);
     const relsXml = await zip.file(path.replace(/slides\/(slide\d+\.xml)$/, 'slides/_rels/$1.rels'))?.async('string');
+    items.push({ sid, rel, path, marked, relsXml, tpl: serialize(doc), used: false });
+  }
 
-    const tpl = serialize(doc); // template slide sebelum diisi (dipakai untuk tiap slide lanjutan)
-    let after = sid;
-    parts.forEach((part, i) => {
-      const d = i === 0 ? doc : parse(tpl);
-      fillSlide(d, data, paged ? { [paged]: part } : {});
-      if (i === 0) return zip.file(path, serialize(d));
-      // slide lanjutan: salin slide + relasinya (tanpa catatan pembicara)
-      const no = nextSlideNo++;
-      zip.file(`ppt/slides/slide${no}.xml`, serialize(d));
-      if (relsXml) {
-        const r = parse(relsXml);
-        [...r.getElementsByTagNameNS(NS_REL, 'Relationship')].filter((x) => /notesSlide$/.test(x.getAttribute('Type'))).forEach((x) => x.remove());
-        zip.file(`ppt/slides/_rels/slide${no}.xml.rels`, serialize(r));
+  // 2) kelompokkan: slide {{per_client}} yang berurutan = satu blok, diulang per client
+  const perClient = breakdown && data.perClient?.length ? data.perClient : null;
+  const blocks = [];
+  items.forEach((it) => {
+    const last = blocks[blocks.length - 1];
+    if (perClient && it.marked && last?.marked) last.items.push(it);
+    else blocks.push({ marked: Boolean(perClient && it.marked), items: [it] });
+  });
+
+  const copySlide = (it, xml) => {
+    const no = nextSlideNo++;
+    zip.file(`ppt/slides/slide${no}.xml`, xml);
+    if (it.relsXml) {
+      const r = parse(it.relsXml);
+      [...r.getElementsByTagNameNS(NS_REL, 'Relationship')].filter((x) => /notesSlide$/.test(x.getAttribute('Type'))).forEach((x) => x.remove());
+      zip.file(`ppt/slides/_rels/slide${no}.xml.rels`, serialize(r));
+    }
+    const o = ct.createElementNS(NS_CT, 'Override');
+    o.setAttribute('PartName', `/ppt/slides/slide${no}.xml`);
+    o.setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml');
+    ct.documentElement.appendChild(o);
+    const rid = `rId${nextRid++}`;
+    const nr = rels.createElementNS(NS_REL, 'Relationship');
+    nr.setAttribute('Id', rid);
+    nr.setAttribute('Type', it.rel.getAttribute('Type'));
+    nr.setAttribute('Target', `slides/slide${no}.xml`);
+    rels.documentElement.appendChild(nr);
+    const ns = pres.createElementNS(NS_P, 'p:sldId');
+    ns.setAttribute('id', String(nextSldId++));
+    ns.setAttributeNS(NS_R, 'r:id', rid);
+    return ns;
+  };
+
+  // 3) isi & susun ulang urutan slide
+  for (const block of blocks) {
+    let anchor = block.items[0].sid.previousSibling;
+    block.items.forEach((it) => it.sid.remove());
+    const place = (node) => {
+      sldIdLst.insertBefore(node, anchor ? anchor.nextSibling : sldIdLst.firstChild);
+      anchor = node;
+    };
+    for (const g of block.marked ? perClient : [data]) {
+      for (const it of block.items) {
+        const d0 = parse(it.tpl);
+        const paged = tableLists(d0)[0];
+        const parts = paged ? chunk(g.lists[paged] || [], Math.max(1, maxRows)) : [null];
+        parts.forEach((part) => {
+          const d = parse(it.tpl);
+          fillSlide(d, g, paged ? { [paged]: part } : {});
+          const xml = serialize(d);
+          if (!it.used) {
+            it.used = true;
+            zip.file(it.path, xml);
+            place(it.sid);
+          } else place(copySlide(it, xml));
+          pages++;
+        });
       }
-      const o = ct.createElementNS(NS_CT, 'Override');
-      o.setAttribute('PartName', `/ppt/slides/slide${no}.xml`);
-      o.setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml');
-      ct.documentElement.appendChild(o);
-      const rid = `rId${nextRid++}`;
-      const nr = rels.createElementNS(NS_REL, 'Relationship');
-      nr.setAttribute('Id', rid);
-      nr.setAttribute('Type', rel.getAttribute('Type'));
-      nr.setAttribute('Target', `slides/slide${no}.xml`);
-      rels.documentElement.appendChild(nr);
-      const ns = pres.createElementNS(NS_P, 'p:sldId');
-      ns.setAttribute('id', String(nextSldId++));
-      ns.setAttributeNS(NS_R, 'r:id', rid);
-      after.parentNode.insertBefore(ns, after.nextSibling);
-      after = ns;
-    });
-    pages += parts.length;
+    }
   }
   zip.file(presPath, serialize(pres));
   zip.file(relsPath, serialize(rels));
