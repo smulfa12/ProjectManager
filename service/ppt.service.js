@@ -23,6 +23,7 @@ import * as clients from './client.service.js';
 import * as master from './master.service.js';
 import * as sla from './sla.service.js';
 import { submitOf } from './activity-report.service.js';
+import * as attention from './attention.service.js';
 import { today, dateLabel, dateTimeLabel, inRange, rupiah, number } from './format.service.js';
 
 const SRC = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
@@ -102,6 +103,7 @@ export const SCALARS = {
   jumlah_live: 'Jumlah Jira Live / Closed dalam periode',
   jumlah_update: 'Jumlah update (History) dalam periode',
   jumlah_client: 'Jumlah client yang punya tiket dalam periode',
+  jumlah_attention: 'Jumlah catatan Need Attention yang belum selesai',
   logo: 'BUKAN teks: sisipkan gambar apa saja, lalu Alt Text gambar = {{logo}} → diganti logo client',
   status_filter: 'Status yang dipakai filter {{status=…}} di slide itu',
   jumlah_project: 'Jumlah project/CR di slide itu (mengikuti filter status)',
@@ -117,7 +119,8 @@ export const LISTS = {
   prl: { label: 'PRL', fields: ['no', 'jira', 'nama', 'client', 'modul', 'prioritas', 'pic_bank', 'pic_mlpt', 'lapor', 'submit', 'batas_sementara', 'sla_sementara', 'batas_permanen', 'sla_permanen', 'status', 'update', 'tgl_update'] },
   live: { label: 'Jira Live / Closed', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'pic_mlpt', 'status_awal', 'status_akhir', 'alur', 'tanggal'] },
   update: { label: 'History update dalam periode', fields: ['no', 'tanggal', 'jira', 'nama', 'client', 'status', 'isi', 'oleh'] },
-  client: { label: 'Ringkasan per client (Semua client)', fields: ['no', 'nama', 'kode', 'total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'mandays', 'revenue', 'gross_profit'] },
+  client: { label: 'Ringkasan per client (Semua client)', fields: ['no', 'nama', 'kode', 'total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'jumlah_attention', 'mandays', 'revenue', 'gross_profit'] },
+  attention: { label: 'Need Attention (belum selesai + selesai dalam periode)', fields: ['no', 'client', 'judul', 'detail', 'tindak_lanjut', 'prioritas', 'status', 'pic', 'target', 'jira', 'dibuat', 'oleh', 'selesai'] },
   status: { label: 'Jumlah tiket per status', fields: ['nama', 'jumlah'] },
   sla: { label: 'SLA PRL per prioritas', fields: ['prioritas', 'jumlah', 'tercapai', 'terlambat', 'lewat', 'berjalan', 'persen'] },
 };
@@ -136,11 +139,11 @@ export function buildData(filter, liveStatuses = []) {
   const data = buildOne(filter, liveStatuses);
   const ids = filter.clientId
     ? [filter.clientId]
-    : [...new Set([...report.select(filter).map((p) => p.clientId), ...report.liveChanges({ ...filter, statuses: liveStatuses }).map((x) => x.p.clientId)])].sort((a, b) => clients.nameOf(a).localeCompare(clients.nameOf(b)));
+    : [...new Set([...report.select(filter).map((p) => p.clientId), ...report.liveChanges({ ...filter, statuses: liveStatuses }).map((x) => x.p.clientId), ...attention.forReport(filter).map((a) => a.clientId)])].sort((a, b) => clients.nameOf(a).localeCompare(clients.nameOf(b)));
   const per = filter.clientId ? [data] : ids.map((cid) => buildOne({ ...filter, clientId: cid }, liveStatuses));
   data.perClient = filter.clientId ? [] : per;
   data.scalars.jumlah_client = num(ids.length);
-  data.lists.client = per.map((d, i) => ({ no: i + 1, nama: d.scalars.client, kode: clients.get(ids[i])?.code || '', ...Object.fromEntries(['total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'mandays', 'revenue', 'gross_profit'].map((k) => [k, d.scalars[k]])) }));
+  data.lists.client = per.map((d, i) => ({ no: i + 1, nama: d.scalars.client, kode: clients.get(ids[i])?.code || '', ...Object.fromEntries(['total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'jumlah_attention', 'mandays', 'revenue', 'gross_profit'].map((k) => [k, d.scalars[k]])) }));
   per.forEach((d) => {
     d.scalars.jumlah_client = '1';
     d.lists.client = [];
@@ -150,6 +153,7 @@ export function buildData(filter, liveStatuses = []) {
 
 function buildOne(filter, liveStatuses = []) {
   const rows = report.select(filter);
+  const att = attention.forReport(filter);
   const prl = rows.filter(sla.applies);
   const cr = rows.filter((p) => !sla.applies(p));
   const sum = (list, f) => list.reduce((s, p) => s + (Number(p[f]) || 0), 0);
@@ -181,6 +185,7 @@ function buildOne(filter, liveStatuses = []) {
       status_filter: 'Semua status',
       jumlah_project: num(cr.length),
       jumlah_prl: num(prl.length),
+      jumlah_attention: num(att.filter((a) => !attention.isDone(a)).length),
       total_tiket: num(rows.length),
       total_cr: num(cr.length),
       total_prl: num(prl.length),
@@ -203,6 +208,7 @@ function buildOne(filter, liveStatuses = []) {
       update: updates.map(({ h, p }, i) => ({ no: i + 1, tanggal: dl(h.createdAt), jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), status: p.status || '', isi: h.note, oleh: h.byEmail || '' })),
       status: master.statusNames().map((n) => ({ nama: n, jumlah: rows.filter((p) => p.status === n).length })).filter((r) => r.jumlah),
       sla: slaRows,
+      attention: att.map((a, i) => ({ no: i + 1, client: clients.nameOf(a.clientId), judul: a.title, detail: a.detail, tindak_lanjut: a.action, prioritas: a.priority, status: a.status, pic: a.pic, target: dl(a.dueDate), jira: projects.get(a.projectId)?.jiraNo || '', dibuat: dl(a.createdAt), oleh: a.createdBy || '', selesai: dl(a.doneAt) })),
     },
   };
 }
@@ -521,8 +527,11 @@ export async function render(templateData, data, { maxRows = 10, breakdown = tru
         const d0 = parse(it.tpl);
         const paged = tableLists(d0)[0];
         // slide per status yang tidak ada tiketnya dilewati (opsional)
-        if (skipEmpty && it.statuses && ['project', 'prl', 'update'].some((k) => listsIn(textOf(d0.documentElement)).includes(k)) &&
-          !listsIn(textOf(d0.documentElement)).some((k) => ['project', 'prl', 'update'].includes(k) && g.lists[k].length)) continue;
+        const used = listsIn(textOf(d0.documentElement));
+        if (skipEmpty && it.statuses && ['project', 'prl', 'update'].some((k) => used.includes(k)) &&
+          !used.some((k) => ['project', 'prl', 'update'].includes(k) && g.lists[k].length)) continue;
+        // slide Need Attention tanpa catatan juga dilewati
+        if (skipEmpty && used.includes('attention') && !g.lists.attention.length) continue;
         const parts = paged ? chunk(g.lists[paged] || [], Math.max(1, maxRows)) : [null];
         parts.forEach((part) => {
           const d = parse(it.tpl);

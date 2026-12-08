@@ -13,6 +13,8 @@ import { navigate } from '../../service/router.service.js';
 import * as maintenance from '../../service/maintenance.service.js';
 import * as periodSvc from '../../service/period.service.js';
 import { openPeriodForm } from './period-form.js';
+import * as attention from '../../service/attention.service.js';
+import { openAttentionForm, attentionItem, bindAttention } from '../attention/attention.js';
 
 /** Tabel project per kategori biaya (Free Mandays / Waived) di periode berjalan. */
 function costTable(rows, label) {
@@ -122,6 +124,12 @@ export default {
       </section>`;
       })()}
 
+      <section class="card att-group">
+        <div class="card__head"><h3>⚠️ Need Attention <span class="muted small">${attention.openCount(c.id)} belum selesai</span></h3>
+          <span class="row gap-sm"><a class="btn btn--ghost btn--sm" href="#/attention">Lihat semua</a><button class="btn btn--primary btn--sm" data-att-new>+ Catatan</button></span></div>
+        <div class="att-list" data-att-list></div>
+      </section>
+
       <section class="card card--flush">
         <div class="card__head card__head--pad"><h3>📁 Project (${all.length})</h3><a class="btn btn--sm btn--ghost" href="#/project?client=${esc(c.id)}&status=">Buka di List Project</a></div>
         ${all.length ? projectTable(all, { sortKey: 'date', sortDir: -1 }) : '<p class="muted small pad">Belum ada project.</p>'}
@@ -184,6 +192,15 @@ export default {
       })
     );
     const reload = () => navigate(`/client/detail?id=${c.id}&r=${Date.now()}`);
+    // Need Attention client ini (belum selesai)
+    const attBox = el.querySelector('[data-att-list]');
+    const drawAtt = () => {
+      const list = attention.list({ clientId: c.id, scope: 'open' });
+      attBox.innerHTML = list.length ? list.map((a) => attentionItem(a)).join('') : '<p class="muted small">Tidak ada catatan yang perlu perhatian ✅</p>';
+      bindAttention(attBox, drawAtt);
+    };
+    drawAtt();
+    el.querySelector('[data-att-new]').onclick = () => openAttentionForm({ clientId: c.id, onSaved: drawAtt });
     el.querySelector('[data-period-new]')?.addEventListener('click', () => openPeriodForm({ client: clients.get(c.id), onSaved: reload }));
     el.querySelectorAll('[data-period-edit]').forEach((b) => b.addEventListener('click', () => openPeriodForm({ client: clients.get(c.id), periodId: b.dataset.periodEdit, onSaved: reload })));
     el.querySelectorAll('[data-period-del]').forEach((b) =>

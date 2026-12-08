@@ -186,7 +186,7 @@ function renderExcel(el) {
           <div class="row gap-sm wrap ppt-opts">
             <label class="field ppt-rows"><span>Maks baris tabel per slide</span><input class="input input--sm num" type="number" min="1" max="40" data-ppt-rows value="${esc(f.pptRows || 10)}" /></label>
             <label class="check small" title="Slide bertanda {{per_client}} diulang untuk tiap client (hanya saat Semua client)"><input type="checkbox" data-ppt-breakdown ${f.pptBreakdown === false ? '' : 'checked'} /> Breakdown per client (saat Semua client)</label>
-            <label class="check small" title="Slide ber-penanda {{status=…}} yang tidak punya tiket tidak dimasukkan"><input type="checkbox" data-ppt-skip ${f.pptSkipEmpty === false ? '' : 'checked'} /> Lewati slide status yang kosong</label>
+            <label class="check small" title="Slide ber-penanda {{status=…}} tanpa tiket & slide Need Attention tanpa catatan tidak dimasukkan"><input type="checkbox" data-ppt-skip ${f.pptSkipEmpty === false ? '' : 'checked'} /> Lewati slide status / Need Attention yang kosong</label>
           </div>
           <div class="row gap-sm wrap">
             <button class="btn btn--primary" data-ppt-dl>⬇ Download PPT</button>

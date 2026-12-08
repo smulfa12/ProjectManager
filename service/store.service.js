@@ -64,7 +64,13 @@ export async function loadAll() {
     emit({ all: true });
     return;
   }
-  const rows = await Promise.all(KEYS.map((k) => db.fetchTable(k)));
+  // tabel opsional (migrasi baru belum dijalankan) → kosong, aplikasi tetap jalan
+  const rows = await Promise.all(KEYS.map((k) => db.fetchTable(k).catch((err) => {
+    if (!db.TABLES[k].optional) throw err;
+    db.missingTables.add(db.TABLES[k].table);
+    console.warn(`Tabel ${db.TABLES[k].table} belum ada — jalankan migrasi database terbaru`, err);
+    return [];
+  })));
   KEYS.forEach((k, i) => (data[k] = rows[i]));
   settings = await db.fetchSettings();
   emit({ all: true });

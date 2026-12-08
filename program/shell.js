@@ -17,6 +17,7 @@ export const MENU = [
   { path: '/meeting', section: 'meeting', icon: '📝', label: 'Weekly Meeting', group: 'Project' },
   { path: '/activity', section: 'activity', icon: '🗓️', label: 'Activity Member', group: 'Project' },
   { path: '/client', section: 'client', icon: '🏦', label: 'Monitoring Client', group: 'Client' },
+  { path: '/attention', section: 'attention', icon: '⚠️', label: 'Need Attention', group: 'Client' },
   { path: '/trend', section: 'trend', icon: '📈', label: 'History Trend', group: 'Laporan' },
   { path: '/report', section: 'report', icon: '📑', label: 'Laporan', group: 'Laporan' },
   { path: '/sla', section: 'sla', icon: '⏱️', label: 'Setting SLA', admin: true, group: 'Pengaturan' },

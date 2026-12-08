@@ -247,3 +247,17 @@
 .ppt-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px 16px; }
 .ppt-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; cursor: copy; }
 .ppt-help li { margin-bottom: 4px; }
+
+/* Need Attention */
+.att-group .card__head h3 { align-items: center; }
+.att-list { display: grid; gap: 10px; }
+.att-item { border: 1px solid var(--line); border-left: 4px solid var(--amber, #f59e0b); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.att-item.is-red { border-left-color: var(--red, #ef4444); }
+.att-item.is-blue { border-left-color: var(--accent-2, #7da0fa); }
+.att-item.is-done { opacity: .65; }
+.att-item.is-done .att-item__title { text-decoration: line-through; }
+.att-item__head { display: flex; align-items: center; gap: 8px; }
+.att-item__title { flex: 1; min-width: 0; }
+.att-status { width: 130px; }
+.att-item__text { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; }
+.att-item__meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
