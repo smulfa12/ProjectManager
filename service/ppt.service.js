@@ -22,6 +22,7 @@ import * as projects from './project.service.js';
 import * as clients from './client.service.js';
 import * as master from './master.service.js';
 import * as sla from './sla.service.js';
+import { submitOf } from './activity-report.service.js';
 import { today, dateLabel, dateTimeLabel, inRange, rupiah, number } from './format.service.js';
 
 const SRC = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
@@ -112,8 +113,8 @@ export const SCALARS = {
 };
 
 export const LISTS = {
-  project: { label: 'Project / CR', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'modul', 'pic_bank', 'pic_mlpt', 'status', 'start', 'target', 'selesai', 'mandays', 'revenue', 'update', 'tgl_update'] },
-  prl: { label: 'PRL', fields: ['no', 'jira', 'nama', 'client', 'modul', 'prioritas', 'pic_bank', 'pic_mlpt', 'lapor', 'batas_sementara', 'sla_sementara', 'batas_permanen', 'sla_permanen', 'status', 'update', 'tgl_update'] },
+  project: { label: 'Project / CR', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'modul', 'pic_bank', 'pic_mlpt', 'status', 'start', 'target', 'submit', 'selesai', 'mandays', 'revenue', 'update', 'tgl_update'] },
+  prl: { label: 'PRL', fields: ['no', 'jira', 'nama', 'client', 'modul', 'prioritas', 'pic_bank', 'pic_mlpt', 'lapor', 'submit', 'batas_sementara', 'sla_sementara', 'batas_permanen', 'sla_permanen', 'status', 'update', 'tgl_update'] },
   live: { label: 'Jira Live / Closed', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'pic_mlpt', 'status_awal', 'status_akhir', 'alur', 'tanggal'] },
   update: { label: 'History update dalam periode', fields: ['no', 'tanggal', 'jira', 'nama', 'client', 'status', 'isi', 'oleh'] },
   client: { label: 'Ringkasan per client (Semua client)', fields: ['no', 'nama', 'kode', 'total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'mandays', 'revenue', 'gross_profit'] },
@@ -155,7 +156,7 @@ function buildOne(filter, liveStatuses = []) {
   const live = report.liveChanges({ ...filter, statuses: liveStatuses });
   const base = (p, i) => {
     const lu = lastUpdate(p);
-    return { no: i + 1, jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), tipe: p.type || '', modul: p.module || '', pic_bank: p.picBank || '', pic_mlpt: p.picMlpt || '', status: p.status || '', update: lu?.note || p.remark || '', tgl_update: lu ? dl(lu.createdAt) : '' };
+    return { no: i + 1, jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), tipe: p.type || '', modul: p.module || '', pic_bank: p.picBank || '', pic_mlpt: p.picMlpt || '', status: p.status || '', submit: dl(submitOf(p).date), update: lu?.note || p.remark || '', tgl_update: lu ? dl(lu.createdAt) : '' };
   };
   const updates = rows
     .flatMap((p) => projects.history(p.id).filter((h) => h.action === 'note' && h.note && inRange(h.createdAt.slice(0, 10), filter)).map((h) => ({ h, p })))

@@ -11,19 +11,31 @@ import * as master from './master.service.js';
 import * as activities from './activity.service.js';
 import * as sla from './sla.service.js';
 import * as excel from './excel.service.js';
+import { submitOf } from './activity-report.service.js';
 import { today, dateTimeLabel, dateLabel, inRange } from './format.service.js';
 
 const D = excel.toDate;
-const projectDate = (p) => (sla.applies(p) && p.reportedAt ? p.reportedAt.slice(0, 10) : p.date || p.createdAt?.slice(0, 10) || '');
+/**
+ * Tanggal untuk filter periode: project/CR = Date; PRL = Waktu Lapor,
+ * atau Tanggal Submit (SIT selesai) bila prlBasis = 'submit' (PRL belum SIT tidak ikut).
+ */
+const projectDate = (p, prlBasis = '') => {
+  if (sla.applies(p)) {
+    if (prlBasis === 'submit') return submitOf(p).date || '';
+    if (p.reportedAt) return p.reportedAt.slice(0, 10);
+  }
+  return p.date || p.createdAt?.slice(0, 10) || '';
+};
+const submitDate = (p) => D(submitOf(p).date);
 const lastUpdate = (p) => projects.history(p.id).find((h) => h.action !== 'create' && h.note);
 
 /** Project sesuai filter {clientId, from, to, scope: ''|'open'}. */
-export function select({ clientId = '', from = '', to = '', scope = '' } = {}) {
+export function select({ clientId = '', from = '', to = '', scope = '', prlBasis = '' } = {}) {
   return projects
     .list()
-    .filter((p) => (!clientId || p.clientId === clientId) && inRange(projectDate(p), { from, to }))
+    .filter((p) => (!clientId || p.clientId === clientId) && (prlBasis === 'submit' && sla.applies(p) ? Boolean(projectDate(p, prlBasis)) : true) && inRange(projectDate(p, prlBasis), { from, to }))
     .filter((p) => scope !== 'open' || !master.isClosed(p.status))
-    .sort((a, b) => clients.nameOf(a.clientId).localeCompare(clients.nameOf(b.clientId)) || (projectDate(b) || '').localeCompare(projectDate(a) || ''));
+    .sort((a, b) => clients.nameOf(a.clientId).localeCompare(clients.nameOf(b.clientId)) || (projectDate(b, prlBasis) || '').localeCompare(projectDate(a, prlBasis) || ''));
 }
 
 export function counts(filter) {
@@ -34,7 +46,7 @@ export function counts(filter) {
 
 const titleLines = (judul, f) => [
   judul,
-  `Client: ${f.clientId ? clients.nameOf(f.clientId) : 'Semua client'} · Periode: ${f.from ? dateLabel(f.from) : 'awal'} s/d ${f.to ? dateLabel(f.to) : 'sekarang'}${f.scope === 'open' ? ' · hanya yang belum selesai' : ''}`,
+  `Client: ${f.clientId ? clients.nameOf(f.clientId) : 'Semua client'} · Periode: ${f.from ? dateLabel(f.from) : 'awal'} s/d ${f.to ? dateLabel(f.to) : 'sekarang'}${f.scope === 'open' ? ' · hanya yang belum selesai' : ''}${f.prlBasis === 'submit' ? ' · PRL berdasarkan Tanggal Submit (SIT selesai)' : ''}`,
   `Dibuat: ${dateTimeLabel(new Date().toISOString())}`,
 ];
 
@@ -51,8 +63,8 @@ const fileSuffix = (f) => `${f.clientId ? clients.get(f.clientId)?.code || 'clie
 
 const C = {
   ringkasan: ['Client', 'Total Tiket', 'Belum Selesai', 'Selesai', 'CR/Project', 'CR Belum Selesai', 'PRL', 'PRL Belum Selesai', 'PRL Lewat SLA', 'Mandays', 'Price TCV', 'Revenue', 'Gross Profit', 'Belum BAST'],
-  project: ['No', 'ID Project', 'Client', 'Tipe', 'No Jira', 'Link Jira', 'Nama Project', 'Modul', 'No CR Client', 'PIC Bank', 'PIC MLPT', 'Date', 'Start', 'Target', 'Selesai Aktual', 'Status', 'Lewat Target', 'Progress Activity (%)', 'Cost/Free Mandays', 'Mandays', 'Price TCV', 'Revenue', 'Entertain/Gift/Training', 'Overhead', 'Gross Profit', 'BAST', 'Tanggal BAST', 'Update Terakhir', 'Isi Update Terakhir', 'Notes'],
-  prl: ['No', 'ID Project', 'Client', 'No Jira', 'Link Jira', 'Nama PRL', 'Modul', 'Prioritas', 'PIC Bank', 'PIC MLPT', 'Waktu Lapor', 'Batas Solusi Sementara', 'Solusi Sementara Selesai', 'SLA Sementara', 'Batas Solusi Permanen', 'Solusi Permanen Selesai', 'SLA Permanen', 'Status', 'Update Terakhir', 'Isi Update Terakhir'],
+  project: ['No', 'ID Project', 'Client', 'Tipe', 'No Jira', 'Link Jira', 'Nama Project', 'Modul', 'No CR Client', 'PIC Bank', 'PIC MLPT', 'Date', 'Start', 'Target', 'Tanggal Submit (SIT Selesai)', 'Selesai Aktual', 'Status', 'Lewat Target', 'Progress Activity (%)', 'Cost/Free Mandays', 'Mandays', 'Price TCV', 'Revenue', 'Entertain/Gift/Training', 'Overhead', 'Gross Profit', 'BAST', 'Tanggal BAST', 'Update Terakhir', 'Isi Update Terakhir', 'Notes'],
+  prl: ['No', 'ID Project', 'Client', 'No Jira', 'Link Jira', 'Nama PRL', 'Modul', 'Prioritas', 'PIC Bank', 'PIC MLPT', 'Waktu Lapor', 'Tanggal Submit (SIT Selesai)', 'Batas Solusi Sementara', 'Solusi Sementara Selesai', 'SLA Sementara', 'Batas Solusi Permanen', 'Solusi Permanen Selesai', 'SLA Permanen', 'Status', 'Update Terakhir', 'Isi Update Terakhir'],
   history: ['Tanggal', 'ID Project', 'Client', 'Tipe', 'No Jira', 'Nama Project', 'Update', 'Oleh'],
   slaSummary: ['Client', 'Prioritas', 'Jumlah PRL', 'Sementara - Tercapai', 'Sementara - Terlambat', 'Sementara - Lewat SLA (belum selesai)', 'Sementara - Berjalan', 'Sementara - % Tercapai', 'Permanen - Tercapai', 'Permanen - Terlambat', 'Permanen - Lewat SLA (belum selesai)', 'Permanen - Berjalan', 'Permanen - % Tercapai'],
   slaDetail: ['No', 'ID Project', 'Client', 'No Jira', 'Nama PRL', 'Prioritas', 'PIC MLPT', 'Waktu Lapor', 'SLA Sementara', 'Batas Sementara', 'Selesai Sementara', 'Durasi Sementara (jam)', 'Status SLA Sementara', 'SLA Permanen', 'Batas Permanen', 'Selesai Permanen', 'Durasi Permanen (jam)', 'Status SLA Permanen', 'Status Tiket'],
@@ -170,6 +182,7 @@ export async function progressReport(filter, choice = {}) {
       Date: D(p.date),
       Start: D(p.startDate),
       Target: D(p.target),
+      'Tanggal Submit (SIT Selesai)': submitDate(p),
       'Selesai Aktual': D(p.endDate),
       Status: p.status,
       'Lewat Target': p.target && !master.isClosed(p.status) && p.target < today() ? 'Ya' : '',
@@ -207,6 +220,7 @@ export async function progressReport(filter, choice = {}) {
       'PIC Bank': p.picBank,
       'PIC MLPT': p.picMlpt,
       'Waktu Lapor': D(sla.reportedAt(p)),
+      'Tanggal Submit (SIT Selesai)': submitDate(p),
       'Batas Solusi Sementara': t.due,
       'Solusi Sementara Selesai': t.done,
       'SLA Sementara': t.status,

@@ -144,11 +144,12 @@ function renderExcel(el) {
         <label class="field"><span>Periode dari</span><input class="input input--sm" type="date" name="from" value="${esc(f.from)}" /></label>
         <label class="field"><span>s/d</span><input class="input input--sm" type="date" name="to" value="${esc(f.to)}" /></label>
         <label class="field"><span>Status</span><select class="input input--sm" name="scope"><option value="">Semua</option><option value="open" ${f.scope === 'open' ? 'selected' : ''}>Belum selesai saja</option></select></label>
+        <label class="field"><span>Tanggal PRL</span><select class="input input--sm" name="prlBasis"><option value="">Waktu Lapor</option><option value="submit" ${f.prlBasis === 'submit' ? 'selected' : ''}>Tanggal Submit (SIT selesai)</option></select></label>
         <div class="chips report-presets">
           ${[['this-month', 'Bulan ini'], ['3-months', '3 bulan'], ['this-year', 'Tahun ini'], ['all', 'Semua']].map(([k, l]) => `<button type="button" class="chip" data-preset="${k}">${l}</button>`).join('')}
         </div>
       </form>
-      <p class="muted small">Periode berdasarkan Date project (PRL: Waktu Lapor). History Update di laporan progress mengikuti periode yang sama.</p>
+      <p class="muted small" data-basis-note>Periode berdasarkan Date project (PRL: ${f.prlBasis === 'submit' ? 'Tanggal Submit / SIT selesai — PRL yang belum SIT tidak ikut' : 'Waktu Lapor'}). History Update di laporan progress mengikuti periode yang sama.</p>
       <div class="grid grid--2">
         <section class="card report-card">
           <div class="report-card__icon">📊</div>
@@ -200,6 +201,7 @@ function renderExcel(el) {
     const refresh = () => {
       Object.assign(f, Object.fromEntries(new FormData(form).entries()));
       sessionStorage.setItem(KEY, JSON.stringify(f));
+      el.querySelector('[data-basis-note]').firstChild.textContent = `Periode berdasarkan Date project (PRL: ${f.prlBasis === 'submit' ? 'Tanggal Submit / SIT selesai — PRL yang belum SIT tidak ikut' : 'Waktu Lapor'}).`;
       const c = report.counts(f);
       el.querySelector('[data-count-progress]').innerHTML = `<b>${number(c.total)}</b> tiket: ${number(c.cr)} project/CR · ${number(c.prl)} PRL`;
       el.querySelector('[data-count-sla]').innerHTML = `<b>${number(c.prl)}</b> PRL · ${number(c.prlWithSla)} sudah punya prioritas & SLA`;
