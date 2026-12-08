@@ -240,3 +240,9 @@
 .peek-item.is-note { box-shadow: inset 3px 0 0 var(--accent-2); }
 .peek-note { white-space: pre-wrap; word-break: break-word; margin-top: 2px; }
 .peek-nav { align-items: center; }
+
+/* Laporan PPT */
+.ppt-rows { max-width: 220px; }
+.ppt-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px 16px; }
+.ppt-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; cursor: copy; }
+.ppt-help li { margin-bottom: 4px; }
