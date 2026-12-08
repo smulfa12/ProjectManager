@@ -15,6 +15,17 @@ export function openClientForm({ id = '', onSaved } = {}) {
     wide: true,
     body: `
       <form class="form" data-form>
+        <div class="logo-field">
+          <span data-logo-preview>${clients.logoHtml(c, 64)}</span>
+          <div>
+            <b class="small">Logo client</b>
+            <p class="muted small">PNG/JPG/SVG, otomatis diperkecil. Dipakai di halaman client & laporan PPT.</p>
+            <div class="row gap-sm">
+              <label class="btn btn--ghost btn--sm">📤 Pilih logo<input type="file" accept="image/*" data-logo-file hidden /></label>
+              <button type="button" class="btn btn--ghost btn--sm" data-logo-clear ${c.logo ? '' : 'hidden'}>✕ Hapus logo</button>
+            </div>
+          </div>
+        </div>
         <div class="form-grid">
           <label class="field"><span>Client ID *</span><input class="input" name="code" required value="${esc(c.code || '')}" placeholder="cth. BNU" /></label>
           <label class="field span-2"><span>Nama Client *</span><input class="input" name="name" required value="${esc(c.name || '')}" /></label>
@@ -96,12 +107,37 @@ export function openClientForm({ id = '', onSaved } = {}) {
   };
   ['contractDate', 'contractEnd', 'maintenancePrice', 'maintenanceTcv'].forEach((n) => form[n].addEventListener('input', showHint));
   showHint();
+  // logo
+  let logo = c.logo || '';
+  const preview = form.querySelector('[data-logo-preview]');
+  const clearBtn = form.querySelector('[data-logo-clear]');
+  const showLogo = () => {
+    preview.innerHTML = clients.logoHtml({ ...c, code: form.code.value || c.code, logo }, 64);
+    clearBtn.hidden = !logo;
+  };
+  form.querySelector('[data-logo-file]').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      logo = await clients.resizeLogo(file);
+      showLogo();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+  clearBtn.addEventListener('click', () => {
+    logo = '';
+    showLogo();
+  });
+  form.code.addEventListener('input', () => !logo && showLogo());
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = formData(form);
     if (v.pmStart && v.pmEnd && v.pmEnd < v.pmStart) return toast('Periode PM selesai tidak boleh sebelum mulai', 'error');
     try {
-      const saved = await clients.save(id, { ...v, picList: readPics(), pricePerMandays: parseNumber(v.pricePerMandays), maintenancePrice: parseNumber(v.maintenancePrice), maintenanceTcv: parseNumber(v.maintenanceTcv), active: form.active.checked });
+      const saved = await clients.save(id, { ...v, logo, picList: readPics(), pricePerMandays: parseNumber(v.pricePerMandays), maintenancePrice: parseNumber(v.maintenancePrice), maintenanceTcv: parseNumber(v.maintenanceTcv), active: form.active.checked });
       toast('Client disimpan');
       modal.close();
       onSaved?.(saved);

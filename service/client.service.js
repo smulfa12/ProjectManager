@@ -52,6 +52,7 @@ function clean(input) {
     picList: cleanPics(input.picList),
     pic: cleanPics(input.picList)[0]?.name || String(input.pic || '').trim(),
     notes: String(input.notes || '').trim(),
+    logo: /^data:image\/(png|jpeg|webp);base64,/.test(input.logo || '') ? input.logo : '',
     active: input.active !== false,
   };
 }
@@ -132,4 +133,42 @@ export function monitoring(client) {
     grossProfit: sum(inPeriod, 'grossProfit'),
     projectsInPeriod: inPeriod,
   };
+}
+
+/** Logo client (gambar kecil) atau inisial bila belum ada logo. */
+export function logoHtml(c, size = 28) {
+  if (!c) return '';
+  const st = `width:${size}px;height:${size}px`;
+  return c.logo
+    ? `<img class="client-logo" src="${c.logo}" alt="" style="${st}" />`
+    : `<span class="client-logo client-logo--empty" style="${st};font-size:${Math.round(size * 0.4)}px" aria-hidden="true">${String(c.code || c.name || '?').slice(0, 3)}</span>`;
+}
+
+/**
+ * File gambar → data URL PNG maks `max` px (rasio tetap, transparansi tetap).
+ * Dipakai saat upload logo supaya data kecil.
+ */
+export function resizeLogo(file, max = 256) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\//.test(file.type)) return reject(new Error('Pilih file gambar (PNG, JPG, SVG, WEBP)'));
+    if (file.size > 5 * 1024 * 1024) return reject(new Error('Ukuran gambar maksimal 5 MB'));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const w0 = img.naturalWidth || max;
+      const h0 = img.naturalHeight || max;
+      const k = Math.min(1, max / Math.max(w0, h0));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(w0 * k));
+      cv.height = Math.max(1, Math.round(h0 * k));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL('image/png'));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Gambar tidak bisa dibaca'));
+    };
+    img.src = url;
+  });
 }

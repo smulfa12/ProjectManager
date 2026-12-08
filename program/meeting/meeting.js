@@ -148,7 +148,7 @@ export default {
               ${rows
                 .map((p) => {
                   const grouped = f.sort === 'client';
-                  const head = grouped && p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="8">🏦 ${esc(clients.nameOf(p.clientId))}</td></tr>` : '';
+                  const head = grouped && p.clientId !== lastClient ? `<tr class="meeting-group"><td colspan="8"><span class="row gap-sm">${clients.get(p.clientId)?.logo ? clients.logoHtml(clients.get(p.clientId), 22) : '🏦'} ${esc(clients.nameOf(p.clientId))}</span></td></tr>` : '';
                   lastClient = p.clientId;
                   const done = updatedOn(p.id, f.date);
                   return `${head}

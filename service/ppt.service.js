@@ -9,6 +9,8 @@
  * (slide digandakan dengan desain yang sama).
  *   {{per_client}} di sebuah slide (Semua client + breakdown aktif)  → slide diulang per client,
  *                                                                     isinya data client itu saja
+ *   Gambar dengan Alt Text "{{logo}}"  → diganti logo client (slide per client / filter 1 client);
+ *                                        tanpa logo → gambar dihapus
  *   {{status=Development,SIT}} di sebuah slide → list project/prl/update di slide itu hanya
  *                                                tiket dengan status tsb (lihat matchStatuses)
  *
@@ -99,6 +101,7 @@ export const SCALARS = {
   jumlah_live: 'Jumlah Jira Live / Closed dalam periode',
   jumlah_update: 'Jumlah update (History) dalam periode',
   jumlah_client: 'Jumlah client yang punya tiket dalam periode',
+  logo: 'BUKAN teks: sisipkan gambar apa saja, lalu Alt Text gambar = {{logo}} → diganti logo client',
   status_filter: 'Status yang dipakai filter {{status=…}} di slide itu',
   jumlah_project: 'Jumlah project/CR di slide itu (mengikuti filter status)',
   jumlah_prl: 'Jumlah PRL di slide itu (mengikuti filter status)',
@@ -166,6 +169,7 @@ function buildOne(filter, liveStatuses = []) {
   }).filter((r) => r.jumlah);
 
   return {
+    clientId: filter.clientId || '',
     scalars: {
       client: filter.clientId ? clients.nameOf(filter.clientId) : 'Semua client',
       periode: `${filter.from ? dateLabel(filter.from) : 'awal'} s/d ${filter.to ? dateLabel(filter.to) : 'sekarang'}`,
@@ -350,6 +354,68 @@ function tableLists(doc) {
 
 const chunk = (arr, n) => (arr.length ? Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n)) : [[]]);
 
+const NS_PIC = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+const LOGO_RE = /\{\{\s*logo\s*\}\}/i;
+const IMG_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+
+/** Ukuran PNG (px) dari header IHDR data URL. */
+function pngSize(dataUrl) {
+  const b = atob(dataUrl.split(',')[1].slice(0, 64));
+  const u = (i) => (b.charCodeAt(i) << 24) | (b.charCodeAt(i + 1) << 16) | (b.charCodeAt(i + 2) << 8) | b.charCodeAt(i + 3);
+  return { w: u(16) || 1, h: u(20) || 1 };
+}
+
+/**
+ * Gambar ber-Alt Text {{logo}} → logo client (rasio dijaga, di tengah kotak gambar asli).
+ * Tanpa logo → gambar dihapus. Mengembalikan rels slide (string) yang sudah ditambah relasi logo.
+ */
+function applyLogo(doc, relsXml, logo, addMedia) {
+  const pics = [...doc.getElementsByTagNameNS(NS_PIC, 'pic')].filter((pic) => {
+    const nv = pic.getElementsByTagNameNS(NS_PIC, 'cNvPr')[0];
+    return nv && LOGO_RE.test(`${nv.getAttribute('descr') || ''} ${nv.getAttribute('title') || ''} ${nv.getAttribute('name') || ''}`);
+  });
+  if (!pics.length) return relsXml;
+  if (!logo) {
+    pics.forEach((pic) => pic.remove());
+    return relsXml;
+  }
+  const r = parse(relsXml || `<Relationships xmlns="${NS_REL}"/>`);
+  const used = new Set([...r.getElementsByTagNameNS(NS_REL, 'Relationship')].map((x) => x.getAttribute('Id')));
+  let n = 1;
+  while (used.has(`rIdLogo${n}`)) n++;
+  const rid = `rIdLogo${n}`;
+  const rel = r.createElementNS(NS_REL, 'Relationship');
+  rel.setAttribute('Id', rid);
+  rel.setAttribute('Type', IMG_REL);
+  rel.setAttribute('Target', `../media/${addMedia(logo)}`);
+  r.documentElement.appendChild(rel);
+  const { w, h } = pngSize(logo);
+  pics.forEach((pic) => {
+    const blip = pic.getElementsByTagNameNS(NS_A, 'blip')[0];
+    if (blip) {
+      blip.setAttributeNS(NS_R, 'r:embed', rid);
+      [...blip.childNodes].forEach((c) => c.localName === 'extLst' && c.remove()); // buang svgBlip dll.
+    }
+    const off = pic.getElementsByTagNameNS(NS_A, 'off')[0];
+    const ext = pic.getElementsByTagNameNS(NS_A, 'ext')[0];
+    if (off && ext) {
+      const bw = Number(ext.getAttribute('cx'));
+      const bh = Number(ext.getAttribute('cy'));
+      const k = Math.min(bw / w, bh / h);
+      const nw = Math.round(w * k);
+      const nh = Math.round(h * k);
+      off.setAttribute('x', String(Number(off.getAttribute('x')) + Math.round((bw - nw) / 2)));
+      off.setAttribute('y', String(Number(off.getAttribute('y')) + Math.round((bh - nh) / 2)));
+      ext.setAttribute('cx', String(nw));
+      ext.setAttribute('cy', String(nh));
+    }
+    // crop gambar asli tidak berlaku untuk logo
+    const src = pic.getElementsByTagNameNS(NS_A, 'srcRect')[0];
+    if (src) src.remove();
+  });
+  return serialize(r);
+}
+
 /**
  * Buat file .pptx dari template + data. maxRows = maks baris tabel per slide (lebih → slide lanjutan).
  * Mengembalikan Blob.
@@ -398,11 +464,29 @@ export async function render(templateData, data, { maxRows = 10, breakdown = tru
     else blocks.push({ marked: Boolean(perClient && it.marked), items: [it] });
   });
 
-  const copySlide = (it, xml) => {
+  // logo client → file media (sekali per client)
+  const media = new Map();
+  const addMedia = (logo) => {
+    if (!media.has(logo)) {
+      const name = `clientlogo${media.size + 1}.png`;
+      zip.file(`ppt/media/${name}`, logo.split(',')[1], { base64: true, createFolders: false });
+      media.set(logo, name);
+    }
+    return media.get(logo);
+  };
+  if (![...ct.getElementsByTagNameNS(NS_CT, 'Default')].some((d) => d.getAttribute('Extension')?.toLowerCase() === 'png')) {
+    const d = ct.createElementNS(NS_CT, 'Default');
+    d.setAttribute('Extension', 'png');
+    d.setAttribute('ContentType', 'image/png');
+    ct.documentElement.insertBefore(d, ct.documentElement.firstChild);
+  }
+  const relsPathOf = (path) => path.replace(/slides\/(slide\d+\.xml)$/, 'slides/_rels/$1.rels');
+
+  const copySlide = (it, xml, slideRels) => {
     const no = nextSlideNo++;
     zip.file(`ppt/slides/slide${no}.xml`, xml);
-    if (it.relsXml) {
-      const r = parse(it.relsXml);
+    if (slideRels) {
+      const r = parse(slideRels);
       [...r.getElementsByTagNameNS(NS_REL, 'Relationship')].filter((x) => /notesSlide$/.test(x.getAttribute('Type'))).forEach((x) => x.remove());
       zip.file(`ppt/slides/_rels/slide${no}.xml.rels`, serialize(r));
     }
@@ -442,12 +526,14 @@ export async function render(templateData, data, { maxRows = 10, breakdown = tru
         parts.forEach((part) => {
           const d = parse(it.tpl);
           fillSlide(d, g, paged ? { [paged]: part } : {});
+          const slideRels = applyLogo(d, it.relsXml, clients.get(g.clientId)?.logo || '', addMedia);
           const xml = serialize(d);
           if (!it.used) {
             it.used = true;
             zip.file(it.path, xml);
+            if (slideRels) zip.file(relsPathOf(it.path), slideRels);
             place(it.sid);
-          } else place(copySlide(it, xml));
+          } else place(copySlide(it, xml, slideRels));
           pages++;
         });
       }
@@ -464,6 +550,8 @@ export async function render(templateData, data, { maxRows = 10, breakdown = tru
   zip.file(presPath, serialize(pres));
   zip.file(relsPath, serialize(rels));
   zip.file(ctPath, serialize(ct));
+  // entri folder kosong (dibuat otomatis JSZip) tidak dibutuhkan file .pptx
+  Object.keys(zip.files).filter((n) => zip.files[n].dir).forEach((n) => delete zip.files[n]);
   const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', compression: 'DEFLATE' });
   return { blob, pages };
 }

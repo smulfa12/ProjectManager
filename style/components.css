@@ -233,3 +233,9 @@ tr[data-open] { cursor: pointer; }
 .page-head h1 { color: var(--primary); }
 .stat { border-top: 3px solid var(--t, var(--primary)); }
 .btn--primary:hover { background: var(--primary-ink); }
+
+/* Logo client */
+.client-logo { display: inline-flex; align-items: center; justify-content: center; flex: none; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid var(--line); padding: 2px; vertical-align: middle; }
+.client-logo--empty { background: var(--surface-2, #f3f6ff); color: var(--primary); font-weight: 700; letter-spacing: .02em; padding: 0; }
+.logo-field { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+.page-head__icon .client-logo { margin-right: 4px; }
