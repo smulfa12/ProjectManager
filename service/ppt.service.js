@@ -9,6 +9,8 @@
  * (slide digandakan dengan desain yang sama).
  *   {{per_client}} di sebuah slide (Semua client + breakdown aktif)  → slide diulang per client,
  *                                                                     isinya data client itu saja
+ *   {{status=Development,SIT}} di sebuah slide → list project/prl/update di slide itu hanya
+ *                                                tiket dengan status tsb (lihat matchStatuses)
  *
  * Library JSZip dimuat dari CDN saat dibutuhkan. Template disimpan di browser ini (IndexedDB),
  * tidak diunggah ke server.
@@ -97,6 +99,9 @@ export const SCALARS = {
   jumlah_live: 'Jumlah Jira Live / Closed dalam periode',
   jumlah_update: 'Jumlah update (History) dalam periode',
   jumlah_client: 'Jumlah client yang punya tiket dalam periode',
+  status_filter: 'Status yang dipakai filter {{status=…}} di slide itu',
+  jumlah_project: 'Jumlah project/CR di slide itu (mengikuti filter status)',
+  jumlah_prl: 'Jumlah PRL di slide itu (mengikuti filter status)',
   per_client: 'Tanda slide breakdown: slide diulang untuk tiap client (teks ini hilang di hasil)',
   mandays: 'Total mandays project/CR',
   revenue: 'Total revenue (Rp)',
@@ -168,6 +173,9 @@ function buildOne(filter, liveStatuses = []) {
       sampai: filter.to ? dateLabel(filter.to) : '',
       tanggal: dateLabel(today()),
       per_client: '',
+      status_filter: 'Semua status',
+      jumlah_project: num(cr.length),
+      jumlah_prl: num(prl.length),
       total_tiket: num(rows.length),
       total_cr: num(cr.length),
       total_prl: num(prl.length),
@@ -202,6 +210,50 @@ const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationship
 const NS_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const NS_CT = 'http://schemas.openxmlformats.org/package/2006/content-types';
 const MARK_RE = /\{\{\s*per_client\s*\}\}/;
+const STATUS_RE = /\{\{\s*status\s*=\s*([^}]*)\}\}/i;
+
+/**
+ * Kata di {{status=…}} → nama status: kata yang sama persis dengan nama status (tanpa beda huruf
+ * besar/kecil) dipakai persis; selain itu semua status yang MENGANDUNG kata itu.
+ * Mis. "Development" → "Under Development"; "Live" → "Live" saja (bukan "Waiting Live").
+ */
+export function matchStatuses(words) {
+  const names = master.statusNames();
+  const out = new Set();
+  String(words || '')
+    .split(/[,;&/]|\bdan\b/i)
+    .map((w) => w.trim().toLowerCase())
+    .filter(Boolean)
+    .forEach((w) => {
+      const exact = names.filter((n) => n.toLowerCase() === w);
+      (exact.length ? exact : names.filter((n) => n.toLowerCase().includes(w))).forEach((n) => out.add(n));
+    });
+  return [...out];
+}
+
+/** Data dengan list project/prl/update hanya untuk status tertentu (filter slide). */
+function byStatus(g, statuses) {
+  if (!statuses) return g;
+  const set = new Set(statuses);
+  const renum = (list) => list.filter((x) => set.has(x.status)).map((x, i) => ('no' in x ? { ...x, no: i + 1 } : x));
+  const lists = { ...g.lists, project: renum(g.lists.project), prl: renum(g.lists.prl), update: renum(g.lists.update) };
+  return { ...g, lists, scalars: { ...g.scalars, status_filter: statuses.join(', ') || '(status tidak ditemukan)', jumlah_project: num(lists.project.length), jumlah_prl: num(lists.prl.length) } };
+}
+
+/** Ambil penanda {{status=…}} dari slide (dihapus dari slide). null = tidak ada. */
+function takeStatus(doc) {
+  let found = null;
+  [...doc.getElementsByTagNameNS(NS_A, 't')].forEach((t) => {
+    const m = STATUS_RE.exec(t.textContent);
+    if (!m) return;
+    found = matchStatuses(m[1]);
+    t.textContent = t.textContent.replace(new RegExp(STATUS_RE.source, 'gi'), '');
+    let sp = t.parentNode;
+    while (sp && sp.localName !== 'sp') sp = sp.parentNode;
+    if (sp && !textOf(sp).trim()) sp.remove();
+  });
+  return found;
+}
 const LIST_RE = /\{\{\s*(\w+)\.(\w+)\s*\}\}/g;
 const SCALAR_RE = /\{\{\s*(\w+)\s*\}\}/g;
 
@@ -302,7 +354,7 @@ const chunk = (arr, n) => (arr.length ? Array.from({ length: Math.ceil(arr.lengt
  * Buat file .pptx dari template + data. maxRows = maks baris tabel per slide (lebih → slide lanjutan).
  * Mengembalikan Blob.
  */
-export async function render(templateData, data, { maxRows = 10, breakdown = true } = {}) {
+export async function render(templateData, data, { maxRows = 10, breakdown = true, skipEmpty = true } = {}) {
   const JSZip = await loadZip();
   const zip = await JSZip.loadAsync(templateData);
   const presPath = 'ppt/presentation.xml';
@@ -332,8 +384,9 @@ export async function render(templateData, data, { maxRows = 10, breakdown = tru
     const doc = parse(xml);
     mergeRuns(doc);
     const marked = takeMarker(doc);
+    const statuses = takeStatus(doc);
     const relsXml = await zip.file(path.replace(/slides\/(slide\d+\.xml)$/, 'slides/_rels/$1.rels'))?.async('string');
-    items.push({ sid, rel, path, marked, relsXml, tpl: serialize(doc), used: false });
+    items.push({ sid, rel, path, marked, statuses, relsXml, tpl: serialize(doc), used: false });
   }
 
   // 2) kelompokkan: slide {{per_client}} yang berurutan = satu blok, diulang per client
@@ -377,10 +430,14 @@ export async function render(templateData, data, { maxRows = 10, breakdown = tru
       sldIdLst.insertBefore(node, anchor ? anchor.nextSibling : sldIdLst.firstChild);
       anchor = node;
     };
-    for (const g of block.marked ? perClient : [data]) {
+    for (const g0 of block.marked ? perClient : [data]) {
       for (const it of block.items) {
+        const g = byStatus(g0, it.statuses);
         const d0 = parse(it.tpl);
         const paged = tableLists(d0)[0];
+        // slide per status yang tidak ada tiketnya dilewati (opsional)
+        if (skipEmpty && it.statuses && ['project', 'prl', 'update'].some((k) => listsIn(textOf(d0.documentElement)).includes(k)) &&
+          !listsIn(textOf(d0.documentElement)).some((k) => ['project', 'prl', 'update'].includes(k) && g.lists[k].length)) continue;
         const parts = paged ? chunk(g.lists[paged] || [], Math.max(1, maxRows)) : [null];
         parts.forEach((part) => {
           const d = parse(it.tpl);
@@ -396,6 +453,14 @@ export async function render(templateData, data, { maxRows = 10, breakdown = tru
       }
     }
   }
+  // slide template yang tidak terpakai (semua kosong & dilewati) dibuang dari file
+  items.filter((it) => !it.used).forEach((it) => {
+    zip.remove(it.path);
+    zip.remove(it.path.replace(/slides\/(slide\d+\.xml)$/, 'slides/_rels/$1.rels'));
+    [...ct.getElementsByTagNameNS(NS_CT, 'Override')].filter((o) => o.getAttribute('PartName') === '/' + it.path).forEach((o) => o.remove());
+    it.rel.remove();
+  });
+  if (!sldIdLst.getElementsByTagNameNS(NS_P, 'sldId').length) throw new Error('Semua slide kosong — tidak ada data untuk filter ini');
   zip.file(presPath, serialize(pres));
   zip.file(relsPath, serialize(rels));
   zip.file(ctPath, serialize(ct));
