@@ -26,6 +26,7 @@ ins { color: var(--green); text-decoration: none; font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .grow { flex: 1; min-width: 0; }
 .row { display: flex; align-items: center; }
+.wrap { flex-wrap: wrap; }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gap-sm { gap: 8px; }
 .mr-auto { margin-right: auto; }

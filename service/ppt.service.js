@@ -1,0 +1,346 @@
+/**
+ * PPT Service — isi template PowerPoint (.pptx) kantor dengan data laporan, langsung di browser.
+ *
+ * Template cukup diberi PENANDA teks:
+ *   {{client}}, {{periode}}, {{total_tiket}} …            → diganti nilai tunggal
+ *   {{project.jira}} {{project.nama}} … di satu baris tabel → baris diulang per data
+ *   {{live.jira}} … di paragraf biasa (bukan tabel)         → paragraf (bullet) diulang per data
+ * Tabel yang barisnya melebihi "maks baris per slide" otomatis lanjut ke slide berikutnya
+ * (slide digandakan dengan desain yang sama).
+ *
+ * Library JSZip dimuat dari CDN saat dibutuhkan. Template disimpan di browser ini (IndexedDB),
+ * tidak diunggah ke server.
+ */
+import * as report from './report.service.js';
+import * as projects from './project.service.js';
+import * as clients from './client.service.js';
+import * as master from './master.service.js';
+import * as sla from './sla.service.js';
+import { today, dateLabel, dateTimeLabel, inRange, rupiah, number } from './format.service.js';
+
+const SRC = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+let loading = null;
+function loadZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  if (!loading)
+    loading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = SRC;
+      s.onload = () => resolve(window.JSZip);
+      s.onerror = () => {
+        loading = null;
+        reject(new Error('Gagal memuat modul PPT — periksa koneksi internet'));
+      };
+      document.head.appendChild(s);
+    });
+  return loading;
+}
+
+/* ---------- Simpan template di browser (IndexedDB) ---------- */
+
+const DB = 'pm-ppt';
+const idb = () =>
+  new Promise((resolve, reject) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+async function idbDo(mode, fn) {
+  const db = await idb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('files', mode);
+    const req = fn(tx.objectStore('files'));
+    tx.oncomplete = () => resolve(req?.result);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+let memo = null; // cadangan bila IndexedDB tidak tersedia
+export async function saveTemplate(file) {
+  const rec = { name: file.name, size: file.size, savedAt: new Date().toISOString(), data: await file.arrayBuffer() };
+  memo = rec;
+  try {
+    await idbDo('readwrite', (s) => s.put(rec, 'template'));
+  } catch { /* tetap pakai memo */ }
+  return rec;
+}
+export async function getTemplate() {
+  try {
+    return (await idbDo('readonly', (s) => s.get('template'))) || memo;
+  } catch {
+    return memo;
+  }
+}
+export async function removeTemplate() {
+  memo = null;
+  try {
+    await idbDo('readwrite', (s) => s.delete('template'));
+  } catch { /* abaikan */ }
+}
+
+/* ---------- Daftar penanda ---------- */
+
+export const SCALARS = {
+  client: 'Nama client (atau "Semua client")',
+  periode: 'Periode, mis. 1 Jan 2026 s/d 31 Des 2026',
+  dari: 'Tanggal awal periode',
+  sampai: 'Tanggal akhir periode',
+  tanggal: 'Tanggal hari ini',
+  total_tiket: 'Jumlah tiket (project/CR + PRL) dalam periode',
+  total_cr: 'Jumlah project/CR',
+  total_prl: 'Jumlah PRL',
+  belum_selesai: 'Tiket belum selesai',
+  selesai: 'Tiket selesai',
+  prl_lewat_sla: 'PRL lewat SLA permanen',
+  jumlah_live: 'Jumlah Jira Live / Closed dalam periode',
+  jumlah_update: 'Jumlah update (History) dalam periode',
+  mandays: 'Total mandays project/CR',
+  revenue: 'Total revenue (Rp)',
+  gross_profit: 'Total gross profit (Rp)',
+};
+
+export const LISTS = {
+  project: { label: 'Project / CR', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'modul', 'pic_bank', 'pic_mlpt', 'status', 'start', 'target', 'selesai', 'mandays', 'revenue', 'update', 'tgl_update'] },
+  prl: { label: 'PRL', fields: ['no', 'jira', 'nama', 'client', 'modul', 'prioritas', 'pic_bank', 'pic_mlpt', 'lapor', 'batas_sementara', 'sla_sementara', 'batas_permanen', 'sla_permanen', 'status', 'update', 'tgl_update'] },
+  live: { label: 'Jira Live / Closed', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'pic_mlpt', 'status_awal', 'status_akhir', 'alur', 'tanggal'] },
+  update: { label: 'History update dalam periode', fields: ['no', 'tanggal', 'jira', 'nama', 'client', 'status', 'isi', 'oleh'] },
+  status: { label: 'Jumlah tiket per status', fields: ['nama', 'jumlah'] },
+  sla: { label: 'SLA PRL per prioritas', fields: ['prioritas', 'jumlah', 'tercapai', 'terlambat', 'lewat', 'berjalan', 'persen'] },
+};
+
+/* ---------- Data laporan ---------- */
+
+const lastUpdate = (p) => projects.history(p.id).find((h) => h.action !== 'create' && h.note);
+const dl = (v) => (v ? dateLabel(String(v).slice(0, 10)) : '');
+const num = (v) => (Number(v) ? number(v) : '0');
+
+export function buildData(filter, liveStatuses = []) {
+  const rows = report.select(filter);
+  const prl = rows.filter(sla.applies);
+  const cr = rows.filter((p) => !sla.applies(p));
+  const sum = (list, f) => list.reduce((s, p) => s + (Number(p[f]) || 0), 0);
+  const live = report.liveChanges({ ...filter, statuses: liveStatuses });
+  const base = (p, i) => {
+    const lu = lastUpdate(p);
+    return { no: i + 1, jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), tipe: p.type || '', modul: p.module || '', pic_bank: p.picBank || '', pic_mlpt: p.picMlpt || '', status: p.status || '', update: lu?.note || p.remark || '', tgl_update: lu ? dl(lu.createdAt) : '' };
+  };
+  const updates = rows
+    .flatMap((p) => projects.history(p.id).filter((h) => h.action === 'note' && h.note && inRange(h.createdAt.slice(0, 10), filter)).map((h) => ({ h, p })))
+    .sort((a, b) => b.h.createdAt.localeCompare(a.h.createdAt));
+  const slaRows = master.prlPriorities().map((pr) => {
+    const list = prl.filter((p) => p.priority === pr && p.slaPermDue);
+    const s = list.map((p) => sla.status(p).perm.key);
+    const c = (k) => s.filter((x) => x === k).length;
+    const judged = c('met') + c('breached') + c('overdue');
+    return { prioritas: pr, jumlah: list.length, tercapai: c('met'), terlambat: c('breached'), lewat: c('overdue'), berjalan: c('open'), persen: judged ? `${Math.round((c('met') / judged) * 100)}%` : '-' };
+  }).filter((r) => r.jumlah);
+
+  return {
+    scalars: {
+      client: filter.clientId ? clients.nameOf(filter.clientId) : 'Semua client',
+      periode: `${filter.from ? dateLabel(filter.from) : 'awal'} s/d ${filter.to ? dateLabel(filter.to) : 'sekarang'}`,
+      dari: filter.from ? dateLabel(filter.from) : '',
+      sampai: filter.to ? dateLabel(filter.to) : '',
+      tanggal: dateLabel(today()),
+      total_tiket: num(rows.length),
+      total_cr: num(cr.length),
+      total_prl: num(prl.length),
+      belum_selesai: num(rows.filter((p) => !master.isClosed(p.status)).length),
+      selesai: num(rows.filter((p) => master.isClosed(p.status)).length),
+      prl_lewat_sla: num(prl.filter((p) => ['overdue', 'breached'].includes(sla.status(p).perm.key)).length),
+      jumlah_live: num(live.length),
+      jumlah_update: num(updates.length),
+      mandays: num(sum(cr, 'mandays')),
+      revenue: rupiah(sum(cr, 'revenue')),
+      gross_profit: rupiah(sum(cr, 'grossProfit')),
+    },
+    lists: {
+      project: cr.map((p, i) => ({ ...base(p, i), start: dl(p.startDate), target: dl(p.target), selesai: dl(p.endDate), mandays: master.isNoCost(p.type) ? '' : num(p.mandays), revenue: master.isNoCost(p.type) ? '' : rupiah(p.revenue) })),
+      prl: prl.map((p, i) => {
+        const st = sla.status(p);
+        return { ...base(p, i), prioritas: p.priority || '', lapor: p.reportedAt ? dateTimeLabel(p.reportedAt) : '', batas_sementara: p.slaTempDue ? dateTimeLabel(p.slaTempDue) : '', sla_sementara: st.temp.label || '', batas_permanen: p.slaPermDue ? dateTimeLabel(p.slaPermDue) : '', sla_permanen: st.perm.label || '' };
+      }),
+      live: live.map((x, i) => ({ no: i + 1, jira: x.p.jiraNo || x.p.code, nama: x.p.title || x.p.outstanding || '', client: clients.nameOf(x.p.clientId), tipe: x.p.type || '', pic_mlpt: x.p.picMlpt || '', status_awal: x.from, status_akhir: x.to, alur: x.path, tanggal: dl(x.at) })),
+      update: updates.map(({ h, p }, i) => ({ no: i + 1, tanggal: dl(h.createdAt), jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), status: p.status || '', isi: h.note, oleh: h.byEmail || '' })),
+      status: master.statusNames().map((n) => ({ nama: n, jumlah: rows.filter((p) => p.status === n).length })).filter((r) => r.jumlah),
+      sla: slaRows,
+    },
+  };
+}
+
+/* ---------- Isi template ---------- */
+
+const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+const NS_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const NS_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const NS_CT = 'http://schemas.openxmlformats.org/package/2006/content-types';
+const LIST_RE = /\{\{\s*(\w+)\.(\w+)\s*\}\}/g;
+const SCALAR_RE = /\{\{\s*(\w+)\s*\}\}/g;
+
+const parse = (xml) => new DOMParser().parseFromString(xml, 'application/xml');
+const serialize = (doc) => new XMLSerializer().serializeToString(doc);
+const textOf = (el) => [...el.getElementsByTagNameNS(NS_A, 't')].map((t) => t.textContent).join('');
+const listsIn = (text) => [...text.matchAll(LIST_RE)].map((m) => m[1]);
+
+/** Gabungkan run teks dalam paragraf yang berisi penanda (PowerPoint sering memecah "{{" jadi beberapa run). */
+function mergeRuns(doc) {
+  [...doc.getElementsByTagNameNS(NS_A, 'p')].forEach((p) => {
+    const runs = [...p.childNodes].filter((n) => n.localName === 'r');
+    if (runs.length < 2) return;
+    const full = runs.map((r) => textOf(r)).join('');
+    if (!full.includes('{{')) return;
+    runs[0].getElementsByTagNameNS(NS_A, 't')[0].textContent = full;
+    runs.slice(1).forEach((r) => r.remove());
+  });
+}
+
+/** Ganti penanda di semua teks dalam elemen. item = data baris (untuk {{list.field}}). */
+function fill(el, scalars, item = null, listName = '') {
+  [...el.getElementsByTagNameNS(NS_A, 't')].forEach((t) => {
+    let s = t.textContent;
+    if (item) s = s.replace(LIST_RE, (m, l, f) => (l === listName ? String(item[f] ?? '') : m));
+    s = s.replace(SCALAR_RE, (m, k) => (k in scalars ? String(scalars[k]) : m));
+    t.textContent = s;
+  });
+}
+
+/** Isi satu slide. chunks = { list: items untuk slide ini }. */
+function fillSlide(doc, data, chunks) {
+  // 1) baris tabel ber-penanda list → diulang
+  [...doc.getElementsByTagNameNS(NS_A, 'tr')].forEach((tr) => {
+    const names = listsIn(textOf(tr));
+    if (!names.length) return;
+    const name = names[0];
+    const items = chunks[name] ?? data.lists[name] ?? [];
+    if (!items.length) {
+      const row = tr.cloneNode(true);
+      fill(row, data.scalars, {}, name);
+      const firstT = row.getElementsByTagNameNS(NS_A, 't')[0];
+      if (firstT) firstT.textContent = 'Tidak ada data';
+      tr.parentNode.insertBefore(row, tr);
+    }
+    items.forEach((item) => {
+      const row = tr.cloneNode(true);
+      fill(row, data.scalars, item, name);
+      tr.parentNode.insertBefore(row, tr);
+    });
+    tr.remove();
+  });
+  // 2) paragraf (di luar tabel) ber-penanda list → diulang
+  [...doc.getElementsByTagNameNS(NS_A, 'p')].forEach((p) => {
+    if (!p.parentNode) return;
+    const names = listsIn(textOf(p));
+    if (!names.length) return;
+    const name = names[0];
+    const items = chunks[name] ?? data.lists[name] ?? [];
+    if (!items.length) {
+      const row = p.cloneNode(true);
+      [...row.getElementsByTagNameNS(NS_A, 't')].forEach((t, i) => (t.textContent = i ? '' : 'Tidak ada data'));
+      p.parentNode.insertBefore(row, p);
+    }
+    items.forEach((item) => {
+      const row = p.cloneNode(true);
+      fill(row, data.scalars, item, name);
+      p.parentNode.insertBefore(row, p);
+    });
+    p.remove();
+  });
+  // 3) penanda tunggal
+  fill(doc.documentElement, data.scalars);
+}
+
+/** Daftar list yang dipakai di TABEL slide ini (untuk lanjut ke slide berikutnya). */
+function tableLists(doc) {
+  return [...new Set([...doc.getElementsByTagNameNS(NS_A, 'tr')].flatMap((tr) => listsIn(textOf(tr))))];
+}
+
+const chunk = (arr, n) => (arr.length ? Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n)) : [[]]);
+
+/**
+ * Buat file .pptx dari template + data. maxRows = maks baris tabel per slide (lebih → slide lanjutan).
+ * Mengembalikan Blob.
+ */
+export async function render(templateData, data, { maxRows = 10 } = {}) {
+  const JSZip = await loadZip();
+  const zip = await JSZip.loadAsync(templateData);
+  const presPath = 'ppt/presentation.xml';
+  const relsPath = 'ppt/_rels/presentation.xml.rels';
+  const ctPath = '[Content_Types].xml';
+  if (!zip.file(presPath)) throw new Error('File bukan template PowerPoint (.pptx) yang valid');
+  const pres = parse(await zip.file(presPath).async('string'));
+  const rels = parse(await zip.file(relsPath).async('string'));
+  const ct = parse(await zip.file(ctPath).async('string'));
+
+  const relById = new Map([...rels.getElementsByTagNameNS(NS_REL, 'Relationship')].map((r) => [r.getAttribute('Id'), r]));
+  const sldIdLst = pres.getElementsByTagNameNS(NS_P, 'sldIdLst')[0];
+  const sldIds = sldIdLst ? [...sldIdLst.getElementsByTagNameNS(NS_P, 'sldId')] : [];
+  let nextSlideNo = Math.max(0, ...Object.keys(zip.files).map((f) => Number(/^ppt\/slides\/slide(\d+)\.xml$/.exec(f)?.[1] || 0))) + 1;
+  let nextSldId = Math.max(255, ...sldIds.map((s) => Number(s.getAttribute('id')))) + 1;
+  let nextRid = Math.max(0, ...[...relById.keys()].map((k) => Number(/\d+/.exec(k)?.[0] || 0))) + 1;
+  let pages = 0;
+
+  for (const sid of sldIds) {
+    const rel = relById.get(sid.getAttributeNS(NS_R, 'id'));
+    if (!rel) continue;
+    const path = 'ppt/' + rel.getAttribute('Target').replace(/^\/?ppt\//, '').replace(/^\.\//, '');
+    const xml = await zip.file(path)?.async('string');
+    if (!xml) continue;
+    const doc = parse(xml);
+    mergeRuns(doc);
+    const paged = tableLists(doc)[0];
+    const parts = paged ? chunk(data.lists[paged] || [], Math.max(1, maxRows)) : [null];
+    const relsXml = await zip.file(path.replace(/slides\/(slide\d+\.xml)$/, 'slides/_rels/$1.rels'))?.async('string');
+
+    const tpl = serialize(doc); // template slide sebelum diisi (dipakai untuk tiap slide lanjutan)
+    let after = sid;
+    parts.forEach((part, i) => {
+      const d = i === 0 ? doc : parse(tpl);
+      fillSlide(d, data, paged ? { [paged]: part } : {});
+      if (i === 0) return zip.file(path, serialize(d));
+      // slide lanjutan: salin slide + relasinya (tanpa catatan pembicara)
+      const no = nextSlideNo++;
+      zip.file(`ppt/slides/slide${no}.xml`, serialize(d));
+      if (relsXml) {
+        const r = parse(relsXml);
+        [...r.getElementsByTagNameNS(NS_REL, 'Relationship')].filter((x) => /notesSlide$/.test(x.getAttribute('Type'))).forEach((x) => x.remove());
+        zip.file(`ppt/slides/_rels/slide${no}.xml.rels`, serialize(r));
+      }
+      const o = ct.createElementNS(NS_CT, 'Override');
+      o.setAttribute('PartName', `/ppt/slides/slide${no}.xml`);
+      o.setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml');
+      ct.documentElement.appendChild(o);
+      const rid = `rId${nextRid++}`;
+      const nr = rels.createElementNS(NS_REL, 'Relationship');
+      nr.setAttribute('Id', rid);
+      nr.setAttribute('Type', rel.getAttribute('Type'));
+      nr.setAttribute('Target', `slides/slide${no}.xml`);
+      rels.documentElement.appendChild(nr);
+      const ns = pres.createElementNS(NS_P, 'p:sldId');
+      ns.setAttribute('id', String(nextSldId++));
+      ns.setAttributeNS(NS_R, 'r:id', rid);
+      after.parentNode.insertBefore(ns, after.nextSibling);
+      after = ns;
+    });
+    pages += parts.length;
+  }
+  zip.file(presPath, serialize(pres));
+  zip.file(relsPath, serialize(rels));
+  zip.file(ctPath, serialize(ct));
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', compression: 'DEFLATE' });
+  return { blob, pages };
+}
+
+export function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(a.href);
+    a.remove();
+  }, 1000);
+}
+
+export const fileName = (filter) => `Laporan-${filter.clientId ? clients.get(filter.clientId)?.code || 'client' : 'Semua'}-${today()}.pptx`;
