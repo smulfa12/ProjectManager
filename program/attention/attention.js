@@ -8,19 +8,22 @@ import * as clients from '../../service/client.service.js';
 import * as projects from '../../service/project.service.js';
 import * as members from '../../service/member.service.js';
 import * as auth from '../../service/auth.service.js';
+import * as master from '../../service/master.service.js';
+import { jiraLink } from '../shared/project-table.js';
 import { esc, pageHeader, options, emptyState, badge, toast, openModal, confirmDialog, formData, statCard } from '../../service/ui.service.js';
 import { dateLabel, dateTimeLabel, daysUntil } from '../../service/format.service.js';
 
 const KEY = 'pm.attention';
 
 /** Form tambah / edit catatan. */
-export function openAttentionForm({ id = '', clientId = '', onSaved } = {}) {
-  const a = id ? attention.list({ scope: '' }).find((x) => x.id === id) : { clientId, priority: 'Sedang', status: 'Open' };
+export function openAttentionForm({ id = '', clientId = '', preset = {}, onSaved } = {}) {
+  const a = id ? attention.list({ scope: '' }).find((x) => x.id === id) : { clientId, priority: 'Sedang', status: 'Open', ...preset };
   if (!a) return toast('Catatan tidak ditemukan', 'error');
   const clientList = clients.list().filter((c) => auth.canClient(c.id));
   const projectOpts = (cid) =>
     options(
-      projects.list().filter((p) => p.clientId === cid),
+      // hanya tiket yang belum selesai (tiket yang sudah terkait tetap ditampilkan)
+      projects.list().filter((p) => p.clientId === cid && (!master.isClosed(p.status) || p.id === a.projectId)),
       a.projectId,
       { valueKey: 'id', labelKey: (p) => `${p.jiraNo || p.code} — ${p.title || p.outstanding || ''}`.slice(0, 90), empty: '— tidak terkait tiket —' }
     );
@@ -144,10 +147,80 @@ export default {
         <label class="field"><span>Prioritas</span><select class="input input--sm" data-f="priority">${options(attention.PRIORITIES.map((p) => p.key), f.priority, { empty: 'Semua' })}</select></label>
         <label class="field meeting-search"><span>Cari</span><input class="input input--sm" data-f="q" value="${esc(f.q)}" placeholder="Judul, detail, PIC, No Jira…" /></label>
       </div>
+      <section class="card sug" data-sug></section>
       <div data-body></div>`;
 
     const body = el.querySelector('[data-body]');
+    const sugEl = el.querySelector('[data-sug]');
+    const drawSug = () => {
+      const all = attention.suggestions({ clientId: f.clientId });
+      const rule = attention.SUGGEST_RULES.some((r) => r.key === f.sugRule) ? f.sugRule : '';
+      const rows = all.filter((s) => !rule || s.rule === rule);
+      const shown = f.sugAll ? rows : rows.slice(0, 15);
+      const hidden = attention.hiddenCount();
+      sugEl.innerHTML = `
+        <div class="card__head">
+          <h3>💡 Saran Need Attention <span class="muted small">${all.length} tiket terdeteksi otomatis — belum punya catatan</span></h3>
+          <button class="btn btn--ghost btn--sm" data-sug-toggle>${f.sugOpen === false ? 'Tampilkan ▾' : 'Sembunyikan ▴'}</button>
+        </div>
+        ${f.sugOpen === false ? '' : `
+        <div class="sug-chips">
+          <button class="chip ${!rule ? 'chip--on' : ''}" data-sug-rule="">Semua <b>${all.length}</b></button>
+          ${attention.SUGGEST_RULES.map((r) => `<button class="chip ${rule === r.key ? 'chip--on' : ''}" data-sug-rule="${r.key}" title="${esc(r.hint)}">${r.icon} ${esc(r.label)} <b>${all.filter((s) => s.rule === r.key).length}</b></button>`).join('')}
+        </div>
+        ${rows.length ? `<div class="sug-list">${shown.map((s, i) => sugItem(s, i)).join('')}</div>` : `<p class="muted small">✅ Tidak ada saran${rule ? ' untuk kategori ini' : ''}.</p>`}
+        <div class="row-between small muted sug-foot">
+          <span>${rows.length > shown.length ? `<a href="javascript:void 0" data-sug-all>Tampilkan semua (${rows.length})</a>` : ''}</span>
+          <span>${hidden ? `${hidden} saran diabaikan · <a href="javascript:void 0" data-sug-reset>tampilkan lagi</a>` : ''}</span>
+        </div>`}`;
+      const save = () => sessionStorage.setItem(KEY, JSON.stringify(f));
+      sugEl.querySelector('[data-sug-toggle]').onclick = () => ((f.sugOpen = f.sugOpen === false), save(), drawSug());
+      sugEl.querySelectorAll('[data-sug-rule]').forEach((b) => (b.onclick = () => ((f.sugRule = b.dataset.sugRule), (f.sugAll = false), save(), drawSug())));
+      sugEl.querySelector('[data-sug-all]')?.addEventListener('click', () => ((f.sugAll = true), drawSug()));
+      sugEl.querySelector('[data-sug-reset]')?.addEventListener('click', () => (attention.undismissAll(), drawSug()));
+      sugEl.querySelectorAll('[data-sug-i]').forEach((row) => {
+        const s = shown[Number(row.dataset.sugI)];
+        row.querySelector('[data-sug-add]').onclick = () => {
+          const r = attention.ruleOf(s.rule);
+          const p = s.project;
+          openAttentionForm({
+            clientId: p.clientId,
+            preset: {
+              projectId: p.id,
+              title: `${r.label} — ${p.jiraNo || p.code}: ${p.title || p.outstanding || ''}`.slice(0, 200),
+              detail: s.reasons.join('\n'),
+              priority: r.priority,
+              pic: p.picMlpt || '',
+            },
+            onSaved: draw,
+          });
+        };
+        row.querySelector('[data-sug-skip]').onclick = () => {
+          attention.dismiss(s.project.id, s.rule);
+          toast('Saran diabaikan');
+          drawSug();
+        };
+      });
+    };
+    const sugItem = (s, i) => {
+      const r = attention.ruleOf(s.rule);
+      const p = s.project;
+      return `
+        <div class="sug-item" data-sug-i="${i}">
+          <span class="sug-item__rule" title="${esc(r.hint)}">${r.icon}</span>
+          <div class="sug-item__main">
+            <div class="sug-item__head"><b>${esc(r.label)}</b> · <span class="muted">${esc(clients.nameOf(p.clientId))}</span> · ${jiraLink(p)}
+              <a class="project-link" href="#/project/detail?id=${esc(p.id)}">${esc((p.title || p.outstanding || p.code || '-').slice(0, 90))}</a> ${badge(p.status || '-', master.statusOf(p.status).tone)}</div>
+            <div class="small muted">${s.reasons.map(esc).join(' · ')}</div>
+          </div>
+          <div class="sug-item__act">
+            <button class="btn btn--primary btn--sm" data-sug-add>+ Catatan</button>
+            <button class="btn btn--ghost btn--sm" data-sug-skip title="Sembunyikan saran ini">Abaikan</button>
+          </div>
+        </div>`;
+    };
     const draw = () => {
+      drawSug();
       sessionStorage.setItem(KEY, JSON.stringify(f));
       const open = attention.list({ clientId: f.clientId, scope: 'open' });
       el.querySelector('[data-stats]').innerHTML = `

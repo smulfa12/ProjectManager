@@ -261,3 +261,15 @@
 .att-status { width: 130px; }
 .att-item__text { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; }
 .att-item__meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+
+/* Saran Need Attention */
+.sug { margin-bottom: 16px; }
+.sug-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.sug-list { display: grid; gap: 6px; }
+.sug-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px dashed var(--line-2, var(--line)); border-radius: 10px; }
+.sug-item__rule { font-size: 18px; }
+.sug-item__main { flex: 1; min-width: 0; }
+.sug-item__head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sug-item__act { display: flex; gap: 6px; flex-shrink: 0; }
+.sug-foot { margin-top: 8px; }
+@media (max-width: 720px) { .sug-item { flex-wrap: wrap; } .sug-item__head { white-space: normal; } }
