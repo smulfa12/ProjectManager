@@ -38,6 +38,11 @@ export const TABLES = {
     table: 'pm_activities',
     columns: ['id', 'projectId', 'clientId', 'memberId', 'title', 'description', 'planStart', 'planEnd', 'actualStart', 'actualEnd', 'planHours', 'progress', 'status', 'priority', 'createdAt', 'updatedAt'],
   },
+  attention: {
+    table: 'pm_attention',
+    optional: true, // tabel baru (migrasi 017): bila belum dibuat, aplikasi tetap jalan
+    columns: ['id', 'clientId', 'projectId', 'title', 'detail', 'action', 'priority', 'status', 'pic', 'dueDate', 'doneAt', 'createdBy', 'createdAt', 'updatedAt'],
+  },
   reminderLogs: {
     table: 'pm_reminder_logs',
     columns: ['id', 'memberId', 'email', 'subject', 'status', 'detail', 'source', 'createdAt', 'updatedAt'],
@@ -187,11 +192,15 @@ export async function invokeFunction(name, body) {
 
 /* ---------- Realtime ---------- */
 
+/** Tabel opsional yang belum ada di database (diisi store saat muat data). */
+export const missingTables = new Set();
+
 /** handler({ key, deleted, row }) untuk tabel, atau ({ setting, value }) untuk pengaturan. */
 export async function subscribe(handler) {
   const c = await client();
   let channel = c.channel('pm-sync');
   Object.values(TABLES).forEach(({ table }) => {
+    if (missingTables.has(table)) return; // tabel opsional yang belum dibuat
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, (p) => {
       const key = tableToKey[table];
       if (p.eventType === 'DELETE') handler({ key, deleted: true, row: { id: p.old.id } });
