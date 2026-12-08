@@ -187,6 +187,7 @@ function renderExcel(el) {
             <label class="field ppt-rows"><span>Maks baris tabel per slide</span><input class="input input--sm num" type="number" min="1" max="40" data-ppt-rows value="${esc(f.pptRows || 10)}" /></label>
             <label class="check small" title="Slide bertanda {{per_client}} diulang untuk tiap client (hanya saat Semua client)"><input type="checkbox" data-ppt-breakdown ${f.pptBreakdown === false ? '' : 'checked'} /> Breakdown per client (saat Semua client)</label>
             <label class="check small" title="Slide ber-penanda {{status=…}} tanpa tiket & slide Need Attention tanpa catatan tidak dimasukkan"><input type="checkbox" data-ppt-skip ${f.pptSkipEmpty === false ? '' : 'checked'} /> Lewati slide status / Need Attention yang kosong</label>
+            <label class="check small" title="Daftar {{live.*}} dan slide {{status=Live, Closed}} hanya berisi tiket yang Live / Closed dalam 1 bulan terakhir (dihitung mundur dari akhir periode)"><input type="checkbox" data-ppt-recent ${f.pptRecent === false ? '' : 'checked'} /> Slide Live / Closed hanya 1 bulan terakhir</label>
           </div>
           <div class="row gap-sm wrap">
             <button class="btn btn--primary" data-ppt-dl>⬇ Download PPT</button>
@@ -280,6 +281,10 @@ function renderExcel(el) {
       f.pptSkipEmpty = e.target.checked;
       sessionStorage.setItem(KEY, JSON.stringify(f));
     });
+    el.querySelector('[data-ppt-recent]').addEventListener('change', (e) => {
+      f.pptRecent = e.target.checked;
+      sessionStorage.setItem(KEY, JSON.stringify(f));
+    });
     el.querySelector('[data-ppt-keys]').addEventListener('click', openKeys);
     el.querySelector('[data-ppt-dl]').addEventListener('click', async (e) => {
       const btn = e.currentTarget;
@@ -289,7 +294,7 @@ function renderExcel(el) {
       try {
         const t = await ppt.getTemplate();
         const data = t ? t.data : await (await fetch('style/assets/contoh-template-laporan.pptx')).arrayBuffer();
-        const res = await ppt.render(data, ppt.buildData({ ...f }, [...liveSel]), { maxRows: Number(f.pptRows) || 10, breakdown: f.pptBreakdown !== false, skipEmpty: f.pptSkipEmpty !== false });
+        const res = await ppt.render(data, ppt.buildData({ ...f }, [...liveSel], { recentMonths: f.pptRecent === false ? 0 : 1 }), { maxRows: Number(f.pptRows) || 10, breakdown: f.pptBreakdown !== false, skipEmpty: f.pptSkipEmpty !== false });
         ppt.download(res.blob, ppt.fileName(f));
         toast(`PPT dibuat: ${res.pages} slide`);
       } catch (err) {
