@@ -2,7 +2,7 @@
  * Period Service — riwayat periode maintenance per client.
  *
  *  Tiap periode: mulai–selesai, kuota free mandays, grace period (batas pemakaian sisa free
- *  mandays sebelum hangus), harga & TCV maintenance, catatan. Disimpan di pm_clients.periods;
+ *  mandays sebelum hangus), PID (Project ID kontrak maintenance), harga & TCV maintenance, catatan. Disimpan di pm_clients.periods;
  *  kolom kontrak client (contractDate, contractEnd, freeMandays, maintenance*) = periode berjalan.
  *
  *  Pemakaian free mandays dialokasikan per tiket (tanggal tiket, bukan menunggu selesai, Cancel
@@ -24,14 +24,14 @@ function legacy(c) {
     while (addDays(addYears(start, 1), -1) < today()) start = addYears(start, 1);
   }
   if (!end) end = addDays(addYears(start, 1), -1);
-  return { id: `per-${c.id}-1`, start, end, graceEnd: '', freeMandays: Number(c.freeMandays) || 0, maintenancePrice: Number(c.maintenancePrice) || 0, maintenanceTcv: Number(c.maintenanceTcv) || 0, note: '', derived: true };
+  return { id: `per-${c.id}-1`, start, end, graceEnd: '', freeMandays: Number(c.freeMandays) || 0, maintenancePrice: Number(c.maintenancePrice) || 0, maintenanceTcv: Number(c.maintenanceTcv) || 0, pid: '', note: '', derived: true };
 }
 
 /** Semua periode client, urut tanggal mulai. */
 export function periods(c) {
   if (!c) return [];
   const list = Array.isArray(c.periods) && c.periods.length ? c.periods : [legacy(c)];
-  return list.map((p) => ({ graceEnd: '', note: '', ...p, freeMandays: Number(p.freeMandays) || 0 })).sort((a, b) => a.start.localeCompare(b.start));
+  return list.map((p) => ({ graceEnd: '', note: '', pid: '', ...p, freeMandays: Number(p.freeMandays) || 0 })).sort((a, b) => a.start.localeCompare(b.start));
 }
 
 /** Batas akhir pemakaian free mandays periode (selesai + grace). */
@@ -124,6 +124,7 @@ function clean(input) {
     freeMandays: Number(input.freeMandays) || 0,
     maintenancePrice: Number(input.maintenancePrice) || 0,
     maintenanceTcv: Number(input.maintenanceTcv) || 0,
+    pid: String(input.pid || '').trim(),
     note: String(input.note || '').trim(),
   };
   if (!out.start || !out.end) throw new Error('Tanggal mulai & selesai periode wajib diisi');
@@ -186,6 +187,10 @@ export function syncCurrent(c, patch) {
           ...('freeMandays' in patch ? { freeMandays: Number(patch.freeMandays) || 0 } : {}),
           ...('maintenancePrice' in patch ? { maintenancePrice: Number(patch.maintenancePrice) || 0 } : {}),
           ...('maintenanceTcv' in patch ? { maintenanceTcv: Number(patch.maintenanceTcv) || 0 } : {}),
+          ...('pid' in patch ? { pid: String(patch.pid || '').trim() } : {}),
         }
   );
 }
+
+/** PID (Project ID) kontrak maintenance periode berjalan. */
+export const currentPid = (c) => current(c)?.pid || '';

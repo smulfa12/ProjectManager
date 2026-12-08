@@ -105,7 +105,7 @@ export default {
         const now = new Date().getFullYear();
         return `
       <section class="card">
-        <div class="card__head"><h3>💼 Kontrak Maintenance & Amortisasi</h3><span class="muted small">${dateLabel(s.start)} – ${dateLabel(s.end)} · ${s.months} bulan · ${s.status}</span></div>
+        <div class="card__head"><h3>💼 Kontrak Maintenance & Amortisasi</h3><span class="muted small">${periodSvc.currentPid(c) ? `PID <b>${esc(periodSvc.currentPid(c))}</b> · ` : ''}${dateLabel(s.start)} – ${dateLabel(s.end)} · ${s.months} bulan · ${s.status}</span></div>
         <div class="stats stats--sm">
           ${statCard({ label: 'Harga / tahun', value: rupiahShort(s.price), tone: 'blue' })}
           ${statCard({ label: 'Nilai Kontrak (TCV)', value: rupiahShort(s.tcv), hint: s.tcvAuto ? 'otomatis' : '', tone: 'purple' })}
@@ -132,13 +132,14 @@ export default {
     const list = periodSvc.periods(c);
     el.querySelector('[data-periods]').innerHTML = `
       <div class="table-wrap"><table class="table table--compact">
-        <thead><tr><th>#</th><th>Periode</th><th>Grace s/d</th><th>Status</th><th class="num">Free MD</th><th class="num">Terpakai</th><th class="num">Sisa</th><th class="num">Hangus</th><th class="num">TCV Maintenance</th><th>Catatan</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>PID</th><th>Periode</th><th>Grace s/d</th><th>Status</th><th class="num">Free MD</th><th class="num">Terpakai</th><th class="num">Sisa</th><th class="num">Hangus</th><th class="num">TCV Maintenance</th><th>Catatan</th><th></th></tr></thead>
         <tbody>${list
           .map((per, i) => {
             const u = periodSvc.usage(c, per, alloc);
             const s = maintenance.summary({ contractDate: per.start, contractEnd: per.end, maintenancePrice: per.maintenancePrice, maintenanceTcv: per.maintenanceTcv });
             return `<tr class="${per.id === m.range.period.id ? 'is-current' : ''}">
               <td>${i + 1}</td>
+              <td class="nowrap">${per.pid ? `<b>${esc(per.pid)}</b>` : '<span class="muted">-</span>'}</td>
               <td class="nowrap">${dateLabel(per.start)} – ${dateLabel(per.end)}</td>
               <td class="nowrap">${per.graceEnd ? dateLabel(per.graceEnd) : '<span class="muted">-</span>'}</td>
               <td>${badge(u.status.label, u.status.tone)}</td>

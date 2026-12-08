@@ -63,9 +63,14 @@ export async function save(id, input) {
   if (data.contractDate && data.contractEnd && data.contractEnd < data.contractDate) throw new Error('Akhir kontrak tidak boleh sebelum tanggal kontrak');
   const dup = store.find('clients', (c) => c.code === data.code && c.id !== id);
   if (dup) throw new Error(`Client ID ${data.code} sudah dipakai ${dup.name}`);
+  // PID kontrak maintenance disimpan di periode berjalan
+  const pid = 'maintenancePid' in input ? { pid: String(input.maintenancePid || '').trim() } : {};
   if (id) {
-    const synced = periodSvc.syncCurrent(get(id), data);
+    const synced = periodSvc.syncCurrent(get(id), { ...data, ...pid });
     if (synced) data.periods = synced;
+    else if (pid.pid) data.periods = periodSvc.periods({ ...get(id), ...data }).map(({ derived, ...p }) => ({ ...p, ...pid }));
+  } else if (pid.pid) {
+    data.periods = periodSvc.periods({ ...data, id: Date.now().toString(36) }).map(({ derived, ...p }) => ({ ...p, ...pid }));
   }
   return id ? store.update('clients', id, data) : store.add('clients', data);
 }
