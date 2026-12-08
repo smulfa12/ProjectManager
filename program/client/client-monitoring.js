@@ -33,7 +33,7 @@ function overview(list) {
           return `
           <a class="card client-card ${c.active === false ? 'is-inactive' : ''}" href="#/client/detail?id=${esc(c.id)}">
             <div class="row-between">
-              <div><span class="badge tone-gray">${esc(c.code)}</span> <b>${esc(c.name)}</b></div>
+              <div class="row gap-sm">${c.logo ? clients.logoHtml(c, 30) : ''}<span class="badge tone-gray">${esc(c.code)}</span> <b>${esc(c.name)}</b></div>
               ${c.active === false ? badge('Nonaktif', 'gray') : m.overdue ? badge(`${m.overdue} lewat target`, 'red') : ''}
             </div>
             <div class="client-card__usage">
@@ -81,7 +81,7 @@ function settingTable(list, field) {
               return `
               <tr>
                 <td><span class="badge tone-gray">${esc(c.code)}</span></td>
-                <td><b>${esc(c.name)}</b></td>
+                <td><span class="row gap-sm">${c.logo ? clients.logoHtml(c, 22) : ''}<b>${esc(c.name)}</b></span></td>
                 ${isPrice
                   ? `<td class="num" style="width:220px">${input}</td><td class="num">${md(m.billableMandays)}</td><td class="num">${rupiah(m.revenue)}</td>`
                   : `<td class="nowrap">${dateLabel(m.range.from)} – ${dateLabel(m.range.to)}<br><small class="muted">${m.range.source}</small></td><td>${esc(c.pmFrequency || '-')}</td>

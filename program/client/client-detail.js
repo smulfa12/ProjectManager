@@ -45,7 +45,7 @@ export default {
         title: `${c.code} — ${c.name}`,
         subtitle: `${c.active === false ? 'Nonaktif · ' : ''}Kontrak ${dateLabel(c.contractDate)} · PM ${c.pmFrequency || '-'}`,
         back: '#/client',
-        icon: '🏦',
+        icon: c.logo ? clients.logoHtml(c, 36) : '🏦',
         actions: auth.isAdmin() ? '<button class="btn btn--ghost" data-del>🗑️ Hapus</button><button class="btn btn--primary" data-edit>✏️ Edit</button>' : '',
       })}
       <div class="stats stats--sm">

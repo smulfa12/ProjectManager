@@ -19,7 +19,7 @@ export const TABLES = {
   },
   clients: {
     table: 'pm_clients',
-    columns: ['id', 'code', 'name', 'freeMandays', 'contractDate', 'contractEnd', 'maintenancePrice', 'maintenanceTcv', 'sla', 'picList', 'periods', 'pmStart', 'pmEnd', 'pmFrequency', 'pricePerMandays', 'pic', 'notes', 'active', 'createdAt', 'updatedAt'],
+    columns: ['id', 'code', 'name', 'freeMandays', 'contractDate', 'contractEnd', 'maintenancePrice', 'maintenanceTcv', 'sla', 'picList', 'periods', 'pmStart', 'pmEnd', 'pmFrequency', 'pricePerMandays', 'pic', 'notes', 'logo', 'active', 'createdAt', 'updatedAt'],
   },
   projects: {
     table: 'pm_projects',
