@@ -2,6 +2,7 @@
  * Menu — Laporan (Excel)
  *  1. Laporan Progress Project & PRL
  *  2. Laporan SLA
+ *  3. Laporan Jira Live / Closed (berubah status dalam periode)
  *  3. Tab Laporan Aktivitas (per user) — lihat program/activity-report
  * Data mengikuti client yang di-handle user & filter di halaman ini.
  */
@@ -132,6 +133,7 @@ function renderExcel(el) {
     } catch { /* abaikan */ }
     const year = periodRange('this-year');
     const f = { clientId: '', from: year.from, to: year.to, scope: '', ...saved };
+    const liveSel = new Set(Array.isArray(saved.liveStatuses) && saved.liveStatuses.length ? saved.liveStatuses : report.defaultLiveStatuses());
 
     el.innerHTML = `
       <form class="card meeting-bar" data-filter>
@@ -161,6 +163,17 @@ function renderExcel(el) {
           <p class="small muted">📋 <span data-cols="sla"></span></p>
           <div class="row gap-sm"><button class="btn btn--primary" data-dl="sla">⬇ Download Excel</button><button class="btn btn--ghost" data-pick="sla">⚙️ Pilih kolom</button></div>
         </section>
+        <section class="card report-card">
+          <div class="report-card__icon">🚀</div>
+          <h3>Laporan Jira Live / Closed</h3>
+          <p class="muted small">Jira yang <b>berubah status</b> menjadi status di bawah selama periode (tanggal dari History Update; tanpa history memakai Selesai Aktual). Sheet: Ringkasan per client · Daftar Jira (status sebelumnya → sesudah, tanggal berubah, oleh). Filter Status di atas tidak dipakai.</p>
+          <div class="chips" data-live-status>
+            ${report.liveStatusChoices().map((n) => `<label class="chip check small"><input type="checkbox" value="${esc(n)}" ${liveSel.has(n) ? 'checked' : ''} /> ${esc(n)}</label>`).join('')}
+          </div>
+          <p class="small" data-count-live></p>
+          <p class="small muted">📋 <span data-cols="live"></span></p>
+          <div class="row gap-sm"><button class="btn btn--primary" data-dl="live">⬇ Download Excel</button><button class="btn btn--ghost" data-pick="live">⚙️ Pilih kolom</button></div>
+        </section>
       </div>`;
 
     const form = el.querySelector('[data-filter]');
@@ -170,8 +183,19 @@ function renderExcel(el) {
       const c = report.counts(f);
       el.querySelector('[data-count-progress]').innerHTML = `<b>${number(c.total)}</b> tiket: ${number(c.cr)} project/CR · ${number(c.prl)} PRL`;
       el.querySelector('[data-count-sla]').innerHTML = `<b>${number(c.prl)}</b> PRL · ${number(c.prlWithSla)} sudah punya prioritas & SLA`;
+      f.liveStatuses = [...liveSel];
+      sessionStorage.setItem(KEY, JSON.stringify(f));
+      const live = liveSel.size ? report.liveChanges({ ...f, statuses: f.liveStatuses }) : [];
+      const per = f.liveStatuses.map((n) => `${number(live.filter((x) => x.to === n).length)} ${esc(n)}`).join(' · ');
+      el.querySelector('[data-count-live]').innerHTML = liveSel.size ? `<b>${number(new Set(live.map((x) => x.p.id)).size)}</b> Jira${per ? ` · ${per}` : ''}` : '<span class="text-red">Pilih minimal satu status</span>';
     };
     form.addEventListener('change', refresh);
+    el.querySelectorAll('[data-live-status] input').forEach((c) =>
+      c.addEventListener('change', () => {
+        c.checked ? liveSel.add(c.value) : liveSel.delete(c.value);
+        refresh();
+      })
+    );
     form.querySelectorAll('[data-preset]').forEach((b) =>
       b.addEventListener('click', () => {
         const r = periodRange(b.dataset.preset);
@@ -187,8 +211,12 @@ function renderExcel(el) {
         btn.textContent = 'Membuat file…';
         try {
           const kind = btn.dataset.dl;
-          const res = kind === 'progress' ? await report.progressReport({ ...f }, loadChoice(kind)) : await report.slaReport({ ...f }, loadChoice(kind));
-          toast(btn.dataset.dl === 'progress' ? `Laporan dibuat: ${res.cr} project/CR, ${res.prl} PRL` : `Laporan SLA dibuat: ${res.prl} PRL`);
+          if (kind === 'live' && !liveSel.size) throw new Error('Pilih minimal satu status (Live / Closed)');
+          const res =
+            kind === 'progress' ? await report.progressReport({ ...f }, loadChoice(kind))
+            : kind === 'live' ? await report.liveReport({ ...f, statuses: [...liveSel] }, loadChoice(kind))
+            : await report.slaReport({ ...f }, loadChoice(kind));
+          toast(kind === 'progress' ? `Laporan dibuat: ${res.cr} project/CR, ${res.prl} PRL` : kind === 'live' ? `Laporan Jira dibuat: ${res.total} baris` : `Laporan SLA dibuat: ${res.prl} PRL`);
         } catch (err) {
           console.error(err);
           toast(err.message || 'Gagal membuat laporan', 'error');
@@ -199,7 +227,7 @@ function renderExcel(el) {
     );
     const showCols = () => el.querySelectorAll('[data-cols]').forEach((s) => (s.textContent = choiceSummary(s.dataset.cols)));
     el.querySelectorAll('[data-pick]').forEach((b) =>
-      b.addEventListener('click', () => openColumnPicker(b.dataset.pick, b.dataset.pick === 'progress' ? 'Laporan Progress Project & PRL' : 'Laporan SLA', showCols))
+      b.addEventListener('click', () => openColumnPicker(b.dataset.pick, { progress: 'Laporan Progress Project & PRL', sla: 'Laporan SLA', live: 'Laporan Jira Live / Closed' }[b.dataset.pick], showCols))
     );
     showCols();
     refresh();
