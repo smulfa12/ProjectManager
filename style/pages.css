@@ -273,3 +273,15 @@
 .sug-item__act { display: flex; gap: 6px; flex-shrink: 0; }
 .sug-foot { margin-top: 8px; }
 @media (max-width: 720px) { .sug-item { flex-wrap: wrap; } .sug-item__head { white-space: normal; } }
+
+/* Versioning Object */
+.obj-table td { vertical-align: top; }
+.obj-table tr.clickable, tr.clickable { cursor: pointer; }
+.table tr.is-error td { background: #fdecec; }
+.table tr.is-warn td { background: #fff7e0; }
+.table tr.is-active td { background: var(--primary-soft); }
+.obj-preview { max-height: 360px; overflow: auto; }
+.card--soft { background: var(--surface-2, #f6f7fb); box-shadow: none; padding: 10px 14px; margin-bottom: 12px; }
+textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; white-space: pre; }
+.mb { margin-bottom: 8px; }
+.obj-preview td:last-child { min-width: 280px; }

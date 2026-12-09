@@ -43,6 +43,21 @@ export const TABLES = {
     optional: true, // tabel baru (migrasi 017): bila belum dibuat, aplikasi tetap jalan
     columns: ['id', 'clientId', 'projectId', 'title', 'detail', 'action', 'priority', 'status', 'pic', 'dueDate', 'doneAt', 'createdBy', 'createdAt', 'updatedAt'],
   },
+  objects: {
+    table: 'pm_objects',
+    optional: true, // migrasi 018
+    columns: ['id', 'clientId', 'library', 'name', 'type', 'attribute', 'description', 'createdDate', 'createdTime', 'sourceDate', 'sourceTime', 'createdBy', 'projectId', 'origin', 'reconAt', 'createdAt', 'updatedAt'],
+  },
+  objectChanges: {
+    table: 'pm_object_changes',
+    optional: true, // migrasi 018
+    columns: ['id', 'clientId', 'projectId', 'library', 'name', 'type', 'description', 'createdDate', 'createdTime', 'sourceDate', 'sourceTime', 'prevSourceDate', 'prevSourceTime', 'changeType', 'appliedAt', 'byEmail', 'createdAt', 'updatedAt'],
+  },
+  objectRecons: {
+    table: 'pm_object_recons',
+    optional: true, // migrasi 018
+    columns: ['id', 'clientId', 'period', 'fileName', 'summary', 'details', 'appliedAt', 'byEmail', 'createdAt', 'updatedAt'],
+  },
   reminderLogs: {
     table: 'pm_reminder_logs',
     columns: ['id', 'memberId', 'email', 'subject', 'status', 'detail', 'source', 'createdAt', 'updatedAt'],
@@ -56,7 +71,7 @@ export const isConfigured = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 const snake = (s) => s.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 
 /** Nilai pengganti NULL untuk kolom non-teks. */
-const EMPTY = { clientIds: [], members: [], changes: [], reminder: true, active: true, mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, freeMandays: 0, pricePerMandays: 0, maintenancePrice: 0, maintenanceTcv: 0, sla: {}, picList: [], periods: [], mandaysDetail: {}, progress: 0, planHours: 0, dailyHours: 8 };
+const EMPTY = { clientIds: [], members: [], changes: [], reminder: true, active: true, mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, freeMandays: 0, pricePerMandays: 0, maintenancePrice: 0, maintenanceTcv: 0, sla: {}, picList: [], periods: [], mandaysDetail: {}, summary: {}, details: [], progress: 0, planHours: 0, dailyHours: 8 };
 
 export function toRow(key, obj) {
   const out = {};
@@ -162,6 +177,11 @@ export const upsertRow = (key, row) => upsertRows(key, [row]);
 export async function deleteRow(key, id) {
   const c = await client();
   must(await c.from(TABLES[key].table).delete().eq('id', id));
+}
+
+export async function deleteRows(key, ids) {
+  const c = await client();
+  for (let i = 0; i < ids.length; i += 200) must(await c.from(TABLES[key].table).delete().in('id', ids.slice(i, i + 200)));
 }
 
 export async function setSetting(key, value) {

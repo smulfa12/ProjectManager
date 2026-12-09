@@ -144,6 +144,14 @@ export async function bulkAdd(key, rows) {
   await commit(key, () => (data[key] = data[key].filter((r) => !rows.some((x) => x.id === r.id))), () => db.upsertRows(key, rows));
 }
 
+/** Hapus banyak baris sekaligus. */
+export async function bulkRemove(key, ids) {
+  const set = new Set(ids);
+  const before = data[key].filter((r) => set.has(r.id));
+  data[key] = data[key].filter((r) => !set.has(r.id));
+  await commit(key, () => before.forEach((r) => putLocal(key, r)), () => db.deleteRows(key, ids));
+}
+
 export async function saveSetting(key, value) {
   const before = settings[key];
   settings[key] = value;

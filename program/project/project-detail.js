@@ -1,6 +1,7 @@
 /**
  * Detail Project — tab Data Project, Mandays (rincian & revisi nego), Timeline, Member Assignment, History Update.
  */
+import { tabObjects } from '../object/object-tab.js';
 import * as projects from '../../service/project.service.js';
 import * as clients from '../../service/client.service.js';
 import * as master from '../../service/master.service.js';
@@ -23,6 +24,7 @@ const TABS = [
   ['timeline', '🗓️ Timeline'],
   ['members', '👥 Member Assignment'],
   ['history', '🕘 History Update'],
+  ['object', '🧩 Object'],
 ];
 
 const dl = (rows) => `<dl class="dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v || '<span class="muted">-</span>'}</dd>`).join('')}</dl>`;
@@ -562,6 +564,7 @@ export default {
       if (t === 'timeline') tabTimeline(body, fresh, redraw);
       if (t === 'members') tabMembers(body, fresh, redraw);
       if (t === 'history') tabHistory(body, fresh, redraw);
+      if (t === 'object') tabObjects(body, fresh, redraw);
     };
     bindTabs(el, show);
     show(tab);

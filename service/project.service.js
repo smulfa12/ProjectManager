@@ -172,6 +172,14 @@ export async function save(id, input, note = '') {
   const row = await store.update('projects', id, data);
   if (changes.length || note) await log(id, changes.some((c) => c.field === 'status') ? 'status' : 'update', changes, note);
   await sla.syncActivities(row);
+  // tiket jadi Live / Closed → object yang pending diterapkan ke Latest Version (Versioning Object)
+  if (changes.some((c) => c.field === 'status')) {
+    try {
+      await (await import('./object.service.js')).applyProject(id);
+    } catch (err) {
+      console.warn('Gagal menerapkan object ke Latest Version', err);
+    }
+  }
   return row;
 }
 
