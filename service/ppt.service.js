@@ -129,6 +129,13 @@ export const LISTS = {
 
 const lastUpdate = (p) => projects.history(p.id).find((h) => h.action !== 'create' && h.note);
 const dl = (v) => (v ? dateLabel(String(v).slice(0, 10)) : '');
+/** Urutan list di PPT: No Jira terbesar → terkecil (angka di No Jira; tanpa angka di akhir). */
+const jiraNum = (j) => {
+  const m = String(j || '').match(/(\d+)\D*$/);
+  return m ? Number(m[1]) : -1;
+};
+const byJiraDesc = (a, b) => jiraNum(b.jira) - jiraNum(a.jira) || String(a.jira || '').localeCompare(String(b.jira || ''));
+const sortJira = (list) => [...list].sort(byJiraDesc).map((x, i) => ('no' in x ? { ...x, no: i + 1 } : x));
 const num = (v) => (Number(v) ? number(v) : '0');
 
 /**
@@ -244,8 +251,8 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
       gross_profit: rupiah(sum(cr, 'grossProfit')),
     },
     lists: {
-      project: cr.map(crItem),
-      prl: prl.map(prlItem),
+      project: sortJira(cr.map(crItem)),
+      prl: sortJira(prl.map(prlItem)),
       // tiket yang Live / Closed dalam periode (dan batas 1 bulan) — sumber slide {{status=Live, Closed}},
       // walau tanggal lapor / mulainya di luar periode (sama dengan daftar Jira Live / Closed)
       // tiket yang masih berjalan tetapi tanggalnya sebelum awal periode (carry over) — ikut di slide {{status=…}}
@@ -253,7 +260,7 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
       prlCarry: carry.filter(sla.applies).map(prlItem),
       projectDone: done.filter((x) => !sla.applies(x.p)).map(doneItem(crItem)),
       prlDone: done.filter((x) => sla.applies(x.p)).map(doneItem(prlItem)),
-      live: live.map((x, i) => ({ no: i + 1, jira: x.p.jiraNo || x.p.code, nama: x.p.title || x.p.outstanding || '', client: clients.nameOf(x.p.clientId), tipe: x.p.type || '', pic_mlpt: x.p.picMlpt || '', status_awal: x.from, status_akhir: x.to, alur: x.path, tanggal: dl(x.at) })),
+      live: sortJira(live.map((x, i) => ({ no: i + 1, jira: x.p.jiraNo || x.p.code, nama: x.p.title || x.p.outstanding || '', client: clients.nameOf(x.p.clientId), tipe: x.p.type || '', pic_mlpt: x.p.picMlpt || '', status_awal: x.from, status_akhir: x.to, alur: x.path, tanggal: dl(x.at) }))),
       update: updates.map(({ h, p }, i) => ({ no: i + 1, tanggal: dl(h.createdAt), jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), status: p.status || '', isi: h.note, oleh: h.byEmail || '' })),
       status: master.statusNames().map((n) => ({ nama: n, jumlah: rows.filter((p) => p.status === n).length })).filter((r) => r.jumlah),
       sla: slaRows,
@@ -299,7 +306,7 @@ function byStatus(g, statuses) {
   // status lain dari tiket laporan biasa
   const pick = (list, doneList = [], carryList = []) => [...[...list, ...carryList].filter((x) => set.has(x.status) && !x._done), ...doneList.filter((x) => set.has(x.status))];
   const renum = (list) => list.map((x, i) => ('no' in x ? { ...x, no: i + 1 } : x));
-  const lists = { ...g.lists, project: renum(pick(g.lists.project, g.lists.projectDone, g.lists.projectCarry)), prl: renum(pick(g.lists.prl, g.lists.prlDone, g.lists.prlCarry)), update: renum(g.lists.update.filter((x) => set.has(x.status))) };
+  const lists = { ...g.lists, project: sortJira(pick(g.lists.project, g.lists.projectDone, g.lists.projectCarry)), prl: sortJira(pick(g.lists.prl, g.lists.prlDone, g.lists.prlCarry)), update: renum(g.lists.update.filter((x) => set.has(x.status))) };
   return { ...g, lists, scalars: { ...g.scalars, status_filter: statuses.join(', ') || '(status tidak ditemukan)', jumlah_project: num(lists.project.length), jumlah_prl: num(lists.prl.length) } };
 }
 
