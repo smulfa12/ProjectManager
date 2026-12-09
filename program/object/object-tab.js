@@ -77,9 +77,11 @@ function openPaste(p, redraw) {
     title: `📋 Input object — ${p.jiraNo || p.code}`,
     wide: true,
     body: `
-      <p class="muted small">Copy tabel dari Excel lalu paste di bawah (boleh beserta judul kolom). Urutan kolom:
-        <b>${objects.TICKET_COLUMNS.join(' · ')}</b>. Tanggal <b>DD/MM/YY</b>, jam <b>HH:MM:SS</b>.</p>
+      <p class="muted small">Copy tabel (Excel / Word / email) lalu paste di bawah — boleh beserta judul kolom. Kolom:
+        <b>${objects.TICKET_COLUMNS.join(' · ')}</b>. Tanggal <b>DD/MM/YY</b> atau DD/MM/YYYY, jam <b>HH:MM:SS</b>.</p>
       <textarea class="input mono" rows="7" data-paste placeholder="Paste tabel di sini…"></textarea>
+      <div data-libmap class="mt"></div>
+      <datalist id="pm-prod-libs">${objects.prodLibraries(p.clientId).map((l) => `<option value="${esc(l)}"></option>`).join('')}</datalist>
       <div data-preview class="mt"></div>
       <div class="form-actions">
         <button type="button" class="btn btn--ghost" data-cancel>Batal</button>
@@ -88,10 +90,33 @@ function openPaste(p, redraw) {
   });
   const ta = modal.el.querySelector('[data-paste]');
   const prev = modal.el.querySelector('[data-preview]');
+  const libBox = modal.el.querySelector('[data-libmap]');
+  let parsed = [];
+  let libMap = {}; // library tiket → library produksi (diisi saran, bisa diubah)
+  const parse = () => {
+    parsed = objects.parsePaste(ta.value);
+    const sug = objects.suggestLibMap(p.clientId, parsed);
+    libMap = Object.fromEntries(Object.entries(sug).map(([dev, x]) => [dev, x.prod]));
+    libBox.innerHTML = !Object.keys(sug).length ? '' : `
+      <div class="card card--soft small">
+        <b>🔁 Library tiket → Library produksi</b> <span class="muted">— object disimpan & dicocokkan dengan Latest Version memakai library produksi</span>
+        <div class="libmap">${Object.entries(sug).map(([dev, x]) => `
+          <label class="libmap__row"><span class="mono">${esc(dev)}</span> →
+            <input class="input input--sm mono" list="pm-prod-libs" data-lib="${esc(dev)}" value="${esc(x.prod)}" />
+            <span class="muted">${esc(x.reason)}</span></label>`).join('')}</div>
+      </div>`;
+    libBox.querySelectorAll('[data-lib]').forEach((inp) =>
+      inp.addEventListener('input', () => {
+        libMap[inp.dataset.lib] = inp.value.trim().toUpperCase() || inp.dataset.lib;
+        draw();
+      })
+    );
+    draw();
+  };
   const save = modal.el.querySelector('[data-save]');
   modal.el.querySelector('[data-cancel]').onclick = modal.close;
   const draw = () => {
-    rows = objects.checkRows(p.id, objects.parsePaste(ta.value));
+    rows = objects.checkRows(p.id, objects.applyLibMap(parsed, libMap));
     const ok = rows.filter((r) => !r.errors.length);
     const warn = rows.filter((r) => r.warnings.length).length;
     save.disabled = !ok.length;
@@ -105,7 +130,7 @@ function openPaste(p, redraw) {
           <thead><tr><th>No.</th><th>Program</th><th>Type</th><th>Library</th><th>Creation</th><th>Source</th><th>Previous Source</th><th>New / Mod</th><th>Description</th><th>Cek</th></tr></thead>
           <tbody>${rows.map((r) => `
             <tr class="${r.errors.length ? 'is-error' : r.warnings.length ? 'is-warn' : ''}">
-              <td>${esc(r.no)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.type)}</td><td>${esc(r.library)}</td>
+              <td>${esc(r.no)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.type)}</td><td>${esc(r.library)}${r.devLibrary && r.devLibrary !== r.library ? `<div class="muted small">tiket: ${esc(r.devLibrary)}</div>` : ''}</td>
               <td class="nowrap">${fmtStamp(r.createdDate, r.createdTime)}</td><td class="nowrap">${fmtStamp(r.sourceDate, r.sourceTime)}</td>
               <td class="nowrap">${fmtStamp(r.prevSourceDate, r.prevSourceTime) || '-'}</td><td>${esc(r.changeType)}</td><td>${esc(r.description)}</td>
               <td class="small">${[...r.errors.map((x) => `<div class="text-red">❌ ${esc(x)}</div>`), ...r.warnings.map((x) => `<div class="text-amber">⚠️ ${esc(x)}</div>`)].join('') || '<span class="text-green">✓</span>'}</td>
@@ -113,11 +138,12 @@ function openPaste(p, redraw) {
         </table>
       </div>`;
   };
-  ta.addEventListener('input', draw);
+  ta.addEventListener('input', parse);
   setTimeout(() => ta.focus(), 50);
   save.onclick = async () => {
     const res = await attempt(() => objects.saveChanges(p.id, rows));
     if (!res) return;
+    objects.rememberLibMap(p.clientId, Object.fromEntries(Object.entries(libMap).filter(([dev, prod]) => dev !== prod)));
     toast(`${res.saved} object disimpan${res.applied ? ` · ${res.applied} diterapkan ke Latest Version` : ' (Pending sampai tiket Live)'}`);
     modal.close();
     redraw();

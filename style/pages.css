@@ -285,3 +285,7 @@
 textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; white-space: pre; }
 .mb { margin-bottom: 8px; }
 .obj-preview td:last-child { min-width: 280px; }
+.libmap { display: grid; gap: 6px; margin-top: 6px; }
+.libmap__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.libmap__row .input { width: 160px; }
+.libmap__row .mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
