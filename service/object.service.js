@@ -95,6 +95,10 @@ export const isLive = (status) => /^(live|clos)/i.test(String(status || '').trim
 /* ---------- Baca ---------- */
 
 const allowed = () => new Set(auth.allowedClientIds());
+const TABLE_KEYS = ['objects', 'objectChanges', 'objectRecons'];
+/** Muat data object satu client dari database (data besar → tidak ikut dimuat saat login). */
+export const load = (clientId) => Promise.all(TABLE_KEYS.map((k) => store.ensure(k, clientId)));
+export const isLoaded = (clientId) => TABLE_KEYS.every((k) => store.isLoaded(k, clientId));
 export const latest = (clientId) => store.filter('objects', (o) => o.clientId === clientId);
 export const latestMap = (clientId) => new Map(latest(clientId).map((o) => [keyOf(o), o]));
 
@@ -238,6 +242,7 @@ export async function saveChanges(projectId, rows) {
   const p = projects.get(projectId);
   if (!p) throw new Error('Tiket tidak ditemukan');
   if (!auth.canClient(p.clientId)) throw new Error('Anda tidak meng-handle client ini');
+  await load(p.clientId);
   const valid = rows.filter((r) => !r.errors.length);
   if (!valid.length) throw new Error('Tidak ada baris yang valid');
   const now = new Date().toISOString();
@@ -266,6 +271,7 @@ export async function removeChange(id) {
 export async function applyProject(projectId) {
   const p = projects.get(projectId);
   if (!p || !isLive(p.status)) return 0;
+  await load(p.clientId);
   const pend = store.filter('objectChanges', (c) => c.projectId === projectId && !c.appliedAt).sort((a, b) => stamp(a).localeCompare(stamp(b)));
   if (!pend.length) return 0;
   const now = new Date().toISOString();

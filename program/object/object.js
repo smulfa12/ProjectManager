@@ -314,7 +314,7 @@ export default {
     const missing = db.missingTables.has('pm_objects');
     el.innerHTML = `
       ${pageHeader({ title: 'Versioning Object', subtitle: 'Versi terakhir object per client, rekon bulanan & history perubahan dari PRL/CR', icon: '🧩' })}
-      ${missing ? '<div class="card card--soft text-red">⚠️ Tabel Versioning Object belum ada di database — jalankan migrasi <b>018_object_versioning.sql</b> di Supabase.</div>' : ''}
+      <div data-missing>${missing ? '<div class="card card--soft text-red">⚠️ Tabel Versioning Object belum ada di database — jalankan migrasi <b>018_object_versioning.sql</b> di Supabase.</div>' : ''}</div>
       ${!clientList.length ? emptyState('🏦', 'Belum ada client yang Anda handle') : `
       <div class="card meeting-bar">
         <label class="field"><span>Client</span><select class="input input--sm" data-client data-search>${options(clientList, f.clientId, { valueKey: 'id', labelKey: 'name' })}</select></label>
@@ -326,6 +326,16 @@ export default {
     const show = (t) => {
       f.tab = t;
       save();
+      if (!objects.isLoaded(f.clientId)) {
+        body.innerHTML = '<div class="card"><p class="muted">⏳ Memuat data object…</p></div>';
+        const cid = f.clientId;
+        objects.load(cid).then(() => {
+          if (!body.isConnected || f.clientId !== cid) return;
+          if (db.missingTables.has('pm_objects')) el.querySelector('[data-missing]').innerHTML = '<div class="card card--soft text-red">⚠️ Tabel Versioning Object belum ada di database — jalankan migrasi <b>018_object_versioning.sql</b> di Supabase.</div>';
+          show(f.tab);
+        }).catch((err) => (body.innerHTML = `<div class="card text-red">${esc(err.message)}</div>`));
+        return;
+      }
       if (t === 'latest') tabLatest(body, f, save);
       if (t === 'recon') tabRecon(body, f, save);
       if (t === 'history') tabHistory(body, f, save);
