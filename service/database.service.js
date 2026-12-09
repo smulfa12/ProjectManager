@@ -172,14 +172,14 @@ export async function fetchTable(key, where = {}) {
     Object.entries(where).forEach(([k, v]) => (q = q.eq(snake(k), v)));
     return q.order('id');
   };
-  const first = await query({ count: 'exact' }).range(0, PAGE - 1);
-  const rows = [...must(first)];
-  const total = first.count ?? rows.length;
-  const starts = [];
-  for (let from = PAGE; from < total; from += PAGE) starts.push(from);
-  for (let i = 0; i < starts.length; i += 6) {
-    const pages = await Promise.all(starts.slice(i, i + 6).map(async (from) => must(await query().range(from, from + PAGE - 1))));
+  // tanpa count (count exact + RLS bisa kena timeout di tabel besar): ambil 4 halaman paralel
+  // per putaran sampai ada halaman yang tidak penuh
+  const rows = [...must(await query().range(0, PAGE - 1))];
+  let full = rows.length === PAGE;
+  for (let from = PAGE; full; from += PAGE * 4) {
+    const pages = await Promise.all([0, 1, 2, 3].map(async (k) => must(await query().range(from + k * PAGE, from + (k + 1) * PAGE - 1))));
     pages.forEach((d) => rows.push(...d));
+    full = pages.every((d) => d.length === PAGE);
   }
   return rows.map((r) => fromRow(key, r));
 }
@@ -243,6 +243,8 @@ export async function invokeFunction(name, body) {
 
 /** Tabel opsional yang belum ada di database (diisi store saat muat data). */
 export const missingTables = new Set();
+/** Error karena tabel belum dibuat (migrasi belum dijalankan)? */
+export const isMissingTable = (err) => ['42P01', 'PGRST205', 'PGRST204'].includes(err?.code) || /does not exist|could not find the table|schema cache/i.test(err?.message || '');
 
 /** handler({ key, deleted, row }) untuk tabel, atau ({ setting, value }) untuk pengaturan. */
 export async function subscribe(handler) {
