@@ -97,7 +97,9 @@ export const SCALARS = {
   total_tiket: 'Jumlah tiket (project/CR + PRL) dalam periode',
   total_cr: 'Jumlah project/CR',
   total_prl: 'Jumlah PRL',
-  belum_selesai: 'Tiket belum selesai',
+  belum_selesai: 'Tiket belum selesai (aktif) s/d akhir periode — termasuk yang mulai sebelum periode',
+  belum_selesai_cr: 'Project/CR belum selesai (aktif)',
+  belum_selesai_prl: 'PRL belum selesai (aktif)',
   selesai: 'Tiket selesai',
   prl_lewat_sla: 'PRL lewat SLA permanen',
   jumlah_live: 'Jumlah Jira Live / Closed dalam periode',
@@ -119,7 +121,7 @@ export const LISTS = {
   prl: { label: 'PRL', fields: ['no', 'jira', 'nama', 'client', 'modul', 'prioritas', 'pic_bank', 'pic_mlpt', 'lapor', 'submit', 'batas_sementara', 'sla_sementara', 'batas_permanen', 'sla_permanen', 'status', 'update', 'tgl_update', 'tgl_live', 'remark'] },
   live: { label: 'Jira Live / Closed', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'pic_mlpt', 'status_awal', 'status_akhir', 'alur', 'tanggal'] },
   update: { label: 'History update dalam periode', fields: ['no', 'tanggal', 'jira', 'nama', 'client', 'status', 'isi', 'oleh'] },
-  client: { label: 'Ringkasan per client (Semua client)', fields: ['no', 'nama', 'kode', 'total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'jumlah_attention', 'mandays', 'revenue', 'gross_profit'] },
+  client: { label: 'Ringkasan per client (Semua client)', fields: ['no', 'nama', 'kode', 'total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'belum_selesai_cr', 'belum_selesai_prl', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'jumlah_attention', 'mandays', 'revenue', 'gross_profit'] },
   attention: { label: 'Need Attention (belum selesai + selesai dalam periode)', fields: ['no', 'client', 'judul', 'detail', 'tindak_lanjut', 'prioritas', 'status', 'pic', 'target', 'jira', 'dibuat', 'oleh', 'selesai'] },
   status: { label: 'Jumlah tiket per status', fields: ['nama', 'jumlah'] },
   sla: { label: 'SLA PRL per prioritas', fields: ['prioritas', 'jumlah', 'tercapai', 'terlambat', 'lewat', 'berjalan', 'persen'] },
@@ -160,11 +162,11 @@ export function buildData(filter, liveStatuses = [], { recentMonths = 0 } = {}) 
   const data = buildOne(filter, liveStatuses, cutoff);
   const ids = filter.clientId
     ? [filter.clientId]
-    : [...new Set([...report.select(filter).map((p) => p.clientId), ...report.liveChanges({ ...filter, statuses: liveStatuses }).filter((x) => !cutoff || x.at.slice(0, 10) >= cutoff).map((x) => x.p.clientId), ...attention.forReport(filter).map((a) => a.clientId)])].sort((a, b) => clients.nameOf(a).localeCompare(clients.nameOf(b)));
+    : [...new Set([...report.select(filter).map((p) => p.clientId), ...report.select({ ...filter, from: '', scope: '' }).filter((p) => !master.isClosed(p.status) && !isFinishStatus(p.status)).map((p) => p.clientId), ...report.liveChanges({ ...filter, statuses: liveStatuses }).filter((x) => !cutoff || x.at.slice(0, 10) >= cutoff).map((x) => x.p.clientId), ...attention.forReport(filter).map((a) => a.clientId)])].sort((a, b) => clients.nameOf(a).localeCompare(clients.nameOf(b)));
   const per = filter.clientId ? [data] : ids.map((cid) => buildOne({ ...filter, clientId: cid }, liveStatuses, cutoff));
   data.perClient = filter.clientId ? [] : per;
   data.scalars.jumlah_client = num(ids.length);
-  data.lists.client = per.map((d, i) => ({ no: i + 1, nama: d.scalars.client, kode: clients.get(ids[i])?.code || '', ...Object.fromEntries(['total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'jumlah_attention', 'mandays', 'revenue', 'gross_profit'].map((k) => [k, d.scalars[k]])) }));
+  data.lists.client = per.map((d, i) => ({ no: i + 1, nama: d.scalars.client, kode: clients.get(ids[i])?.code || '', ...Object.fromEntries(['total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'belum_selesai_cr', 'belum_selesai_prl', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'jumlah_attention', 'mandays', 'revenue', 'gross_profit'].map((k) => [k, d.scalars[k]])) }));
   per.forEach((d) => {
     d.scalars.jumlah_client = '1';
     d.lists.client = [];
@@ -230,6 +232,8 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
   const doneItem = (make) => (x, i) => ({ ...make(x.p, i), status: x.to, _done: x.at.slice(0, 10), tgl_live: dl(x.at) });
   const inRows = new Set(rows.map((p) => p.id));
   const carry = filter.from ? report.select({ ...filter, from: '', scope: '' }).filter((p) => !inRows.has(p.id) && !isFinishStatus(p.status)) : [];
+  // tiket aktif (belum selesai): dalam periode + carry over dari sebelum periode
+  const active = [...rows, ...carry].filter((p) => !master.isClosed(p.status) && !isFinishStatus(p.status));
   const slaRows = master.prlPriorities().map((pr) => {
     const list = prl.filter((p) => p.priority === pr && p.slaPermDue);
     const s = list.map((p) => sla.status(p).perm.key);
@@ -255,7 +259,9 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
       total_tiket: num(rows.length),
       total_cr: num(cr.length),
       total_prl: num(prl.length),
-      belum_selesai: num(rows.filter((p) => !master.isClosed(p.status)).length),
+      belum_selesai: num(active.length),
+      belum_selesai_cr: num(active.filter((p) => !sla.applies(p)).length),
+      belum_selesai_prl: num(active.filter(sla.applies).length),
       selesai: num(rows.filter((p) => master.isClosed(p.status)).length),
       prl_lewat_sla: num(prl.filter((p) => ['overdue', 'breached'].includes(sla.status(p).perm.key)).length),
       jumlah_live: num(live.length),
