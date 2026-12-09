@@ -145,81 +145,159 @@ export function splitTsv(text) {
   return rows.filter((r) => r.some((c) => String(c).trim() !== ''));
 }
 
-/** Kolom tabel object di tiket (urutan bawaan bila tanpa judul kolom). */
+/** Kolom tabel object di tiket (urutan bawaan). */
 export const TICKET_COLUMNS = ['No.', 'Program', 'Type', 'Library', 'Creation Date', 'Creation Time', 'Source Date', 'Source Time', 'Previous Source Date', 'Previous Source Time', 'New / Modification', 'Object Description'];
-const TICKET_KEYS = ['no', 'name', 'type', 'library', 'createdDate', 'createdTime', 'sourceDate', 'sourceTime', 'prevSourceDate', 'prevSourceTime', 'changeType', 'description'];
-
-function ticketHeaderIndex(cells) {
-  const h = cells.map((c) => String(c).toLowerCase().replace(/\s+/g, ' ').trim());
-  if (!h.some((x) => /program|library|object/.test(x))) return null;
-  const find = (fn) => h.findIndex(fn);
-  return {
-    no: find((x) => /^no\.?$/.test(x)),
-    name: find((x) => /program|nama object|^object( name)?$/.test(x)),
-    type: find((x) => /^(object )?type$/.test(x)),
-    library: find((x) => /library/.test(x)),
-    createdDate: find((x) => /creat.*date/.test(x)),
-    createdTime: find((x) => /creat.*time/.test(x)),
-    sourceDate: find((x) => /source date/.test(x) && !/prev/.test(x)),
-    sourceTime: find((x) => /source time/.test(x) && !/prev/.test(x)),
-    prevSourceDate: find((x) => /prev.*date/.test(x)),
-    prevSourceTime: find((x) => /prev.*time/.test(x)),
-    changeType: find((x) => /new|modif/.test(x)),
-    description: find((x) => /desc/.test(x)),
-  };
-}
 
 /** "New" / "Modification" dari teks bebas. */
-const changeTypeOf = (v) => (/^\s*n/i.test(String(v || '')) ? 'New' : /^\s*m|mod/i.test(String(v || '')) ? 'Modification' : '');
+const changeTypeOf = (v) => (/^\s*new\b/i.test(String(v || '')) ? 'New' : /^\s*mod/i.test(String(v || '')) ? 'Modification' : '');
+const DATE_RE = /^\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}$/;
+const TIME_RE = /^\d{1,2}[:.]\d{2}(?:[:.]\d{2})?$/;
+const TYPE_RE = /^\*[A-Z0-9]+$/i;
+const EMPTY_RE = /^[-–—]+$/;
+
+/** Sel satu baris → token (sel kosong dibuang; "tgl jam" dalam satu sel dipisah). */
+function tokens(cells) {
+  let list = cells;
+  // tanpa tab (mis. dari PDF / teks biasa): pisah dengan 2 spasi atau lebih
+  if (list.length === 1) list = String(list[0]).split(/\s{2,}/);
+  return list
+    .map((c) => txt(c))
+    .filter(Boolean)
+    .flatMap((c) => {
+      const m = /^(\S+)\s+(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)$/.exec(c);
+      return m && DATE_RE.test(m[1]) ? [m[1], m[2]] : [c];
+    });
+}
+const isDataRow = (tk) => tk.some((x) => TYPE_RE.test(x)) || tk.some((x) => DATE_RE.test(x));
+
+/**
+ * Satu baris data → object. Kolom dikenali dari ISI-nya (bukan posisi), jadi tetap terbaca walau
+ * ada sel kosong / tab ganda setelah nomor, atau kolom Previous Source kosong:
+ * No. → Program, *Type, Library → 3 pasang tanggal+jam (Creation, Source, Previous) → New/Mod → deskripsi.
+ */
+function parseTokens(tk, i0) {
+  let i = 0;
+  const row = { no: '', name: '', type: '', library: '' };
+  if (/^\d+\.?$/.test(tk[0] || '')) row.no = tk[i++].replace(/\.$/, '');
+  const ti = tk.findIndex((x, k) => k >= i && TYPE_RE.test(x));
+  if (ti >= 0) {
+    if (ti - 1 >= i) row.name = tk[ti - 1];
+    row.type = tk[ti];
+    i = ti + 1;
+    if (tk[i] && !DATE_RE.test(tk[i])) row.library = tk[i++];
+  } else {
+    [row.name, row.type, row.library] = [tk[i] || '', tk[i + 1] || '', tk[i + 2] || ''];
+    i += 3;
+  }
+  const raw = {};
+  [['createdDate', DATE_RE], ['createdTime', TIME_RE], ['sourceDate', DATE_RE], ['sourceTime', TIME_RE], ['prevSourceDate', DATE_RE], ['prevSourceTime', TIME_RE]].forEach(([k, re]) => {
+    const x = tk[i];
+    if (x === undefined) return;
+    if (EMPTY_RE.test(x)) i++;
+    else if (re.test(x)) (raw[k] = x), i++;
+  });
+  const ct = changeTypeOf(tk[i]);
+  if (ct) i++;
+  return { row, raw, changeType: ct, description: tk.slice(i).join(' '), no: row.no || String(i0) };
+}
 
 /**
  * Teks tempelan → baris object. Tiap baris: data + errors[] (format salah).
+ * Baris judul (juga yang terpotong ke beberapa baris) diabaikan; baris lanjutan deskripsi digabung.
  */
 export function parsePaste(text) {
-  const rows = splitTsv(text);
-  if (!rows.length) return [];
-  let idx = ticketHeaderIndex(rows[0]);
-  let body = rows;
-  if (idx) body = rows.slice(1);
-  else {
-    // tanpa judul kolom: urutan bawaan; kolom No. boleh tidak ikut
-    const offset = rows[0].length < TICKET_COLUMNS.length && !/^\d+\.?$/.test(String(rows[0][0]).trim()) ? -1 : 0;
-    idx = Object.fromEntries(TICKET_KEYS.map((k, i) => [k, k === 'no' && offset ? -1 : i + offset]));
-  }
-  const get = (r, k) => (idx[k] >= 0 ? txt(r[idx[k]]) : '');
-  return body.map((r, i) => {
+  const out = [];
+  splitTsv(text).forEach((cells) => {
+    const tk = tokens(cells);
+    if (!tk.length) return;
+    if (!isDataRow(tk)) {
+      // sebelum data pertama = judul kolom; sesudahnya = lanjutan deskripsi
+      if (out.length) out[out.length - 1].description = `${out[out.length - 1].description} ${tk.join(' ')}`.trim();
+      return;
+    }
+    const { row, raw, changeType, description, no } = parseTokens(tk, out.length + 1);
     const errors = [];
     const d = (k, label) => {
-      const v = parseDMY(get(r, k));
-      if (v === null) errors.push(`${label} "${get(r, k)}" bukan DD/MM/YY`);
+      const v = parseDMY(raw[k] || '');
+      if (v === null) errors.push(`${label} "${raw[k]}" bukan tanggal DD/MM/YY`);
       return v || '';
     };
     const t = (k, label) => {
-      const v = parseTime(get(r, k));
-      if (v === null) errors.push(`${label} "${get(r, k)}" bukan HH:MM:SS`);
+      const v = parseTime(raw[k] || '');
+      if (v === null) errors.push(`${label} "${raw[k]}" bukan jam HH:MM:SS`);
       return v || '';
     };
-    const row = {
-      no: get(r, 'no') || String(i + 1),
-      name: get(r, 'name').toUpperCase(),
-      type: get(r, 'type').toUpperCase(),
-      library: get(r, 'library').toUpperCase(),
+    const r = {
+      no,
+      name: row.name.toUpperCase(),
+      type: row.type.toUpperCase(),
+      library: row.library.toUpperCase(),
       createdDate: d('createdDate', 'Creation Date'),
       createdTime: t('createdTime', 'Creation Time'),
       sourceDate: d('sourceDate', 'Source Date'),
       sourceTime: t('sourceTime', 'Source Time'),
       prevSourceDate: d('prevSourceDate', 'Previous Source Date'),
       prevSourceTime: t('prevSourceTime', 'Previous Source Time'),
-      changeType: changeTypeOf(get(r, 'changeType')),
-      description: get(r, 'description'),
+      changeType,
+      description,
     };
-    if (!row.name) errors.push('Program / Nama Object kosong');
-    if (!row.library) errors.push('Library kosong');
-    if (!row.type) errors.push('Type kosong');
-    if (!row.changeType) row.changeType = row.prevSourceDate ? 'Modification' : 'New';
-    return { ...row, errors, warnings: [] };
+    if (!r.name) errors.push('Program / Nama Object kosong');
+    if (!r.library) errors.push('Library kosong');
+    if (!r.type) errors.push('Type kosong');
+    if (!r.sourceDate) errors.push('Source Date kosong');
+    if (!r.changeType) r.changeType = r.prevSourceDate ? 'Modification' : 'New';
+    out.push({ ...r, devLibrary: r.library, errors, warnings: [] });
   });
+  return out;
 }
+
+/* ---------- Library tiket (development) → library produksi ---------- */
+
+const LIBMAP_KEY = (clientId) => `pm.object.libmap.${clientId}`;
+const savedLibMap = (clientId) => {
+  try {
+    return JSON.parse(localStorage.getItem(LIBMAP_KEY(clientId))) || {};
+  } catch {
+    return {};
+  }
+};
+/** Ingat mapping library (per client, di browser ini) untuk paste berikutnya. */
+export function rememberLibMap(clientId, map) {
+  try {
+    localStorage.setItem(LIBMAP_KEY(clientId), JSON.stringify({ ...savedLibMap(clientId), ...map }));
+  } catch { /* abaikan */ }
+}
+/** Library yang ada di Latest Version (produksi) client. */
+export const prodLibraries = (clientId) => [...new Set(latest(clientId).map((o) => o.library))].sort();
+
+/**
+ * Saran library produksi untuk tiap library di tempelan:
+ * 1) library tempat object (Nama + Type) itu ada di Latest Version (terbanyak),
+ * 2) mapping yang pernah dipakai, 3) library yang sama bila memang ada di produksi.
+ * → { devLib: { prod, reason } }
+ */
+export function suggestLibMap(clientId, rows) {
+  const byNameType = new Map();
+  latest(clientId).forEach((o) => {
+    const k = `${norm(o.name)}|${norm(o.type)}`;
+    byNameType.set(k, [...(byNameType.get(k) || []), o.library]);
+  });
+  const prod = new Set(prodLibraries(clientId));
+  const saved = savedLibMap(clientId);
+  const out = {};
+  [...new Set(rows.map((r) => r.devLibrary).filter(Boolean))].forEach((dev) => {
+    const count = new Map();
+    rows.filter((r) => r.devLibrary === dev).forEach((r) => (byNameType.get(`${norm(r.name)}|${norm(r.type)}`) || []).forEach((lib) => count.set(lib, (count.get(lib) || 0) + 1)));
+    const best = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (prod.has(dev) && (!best || best[0] === dev)) out[dev] = { prod: dev, reason: 'library sama di produksi' };
+    else if (best) out[dev] = { prod: best[0], reason: `${best[1]} object ditemukan di library ini` };
+    else if (saved[dev]) out[dev] = { prod: saved[dev], reason: 'mapping sebelumnya' };
+    else out[dev] = { prod: dev, reason: prod.size ? 'tidak ditemukan di produksi' : '' };
+  });
+  return out;
+}
+/** Terapkan mapping { devLib: prodLib } ke baris tempelan. */
+export const applyLibMap = (rows, map) => rows.map((r) => ({ ...r, library: (map[r.devLibrary] || r.devLibrary || '').toUpperCase() }));
 
 /**
  * Cek baris tempelan terhadap Latest Version & tiket lain:
@@ -230,8 +308,10 @@ export function checkRows(projectId, rows) {
   const map = latestMap(p.clientId);
   const others = pendingChanges(p.clientId).filter((c) => c.projectId !== projectId);
   const seen = new Map();
+  const prod = new Set(prodLibraries(p.clientId));
   return rows.map((r) => {
     const warnings = [];
+    if (prod.size && r.library && !prod.has(r.library)) warnings.push(`Library ${r.library} tidak ada di Latest Version (produksi) — cek mapping library`);
     const k = keyOf(r);
     const cur = map.get(k);
     if (seen.has(k)) warnings.push(`Object sama dengan baris No. ${seen.get(k)}`);
