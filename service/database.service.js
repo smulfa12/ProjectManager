@@ -46,16 +46,19 @@ export const TABLES = {
   objects: {
     table: 'pm_objects',
     optional: true, // migrasi 018
+    lazy: true, // data besar: dimuat per client saat menu Versioning Object / tab Object dibuka
     columns: ['id', 'clientId', 'library', 'name', 'type', 'attribute', 'description', 'createdDate', 'createdTime', 'sourceDate', 'sourceTime', 'createdBy', 'projectId', 'origin', 'reconAt', 'createdAt', 'updatedAt'],
   },
   objectChanges: {
     table: 'pm_object_changes',
     optional: true, // migrasi 018
+    lazy: true, // data besar: dimuat per client saat menu Versioning Object / tab Object dibuka
     columns: ['id', 'clientId', 'projectId', 'library', 'name', 'type', 'description', 'createdDate', 'createdTime', 'sourceDate', 'sourceTime', 'prevSourceDate', 'prevSourceTime', 'changeType', 'appliedAt', 'byEmail', 'createdAt', 'updatedAt'],
   },
   objectRecons: {
     table: 'pm_object_recons',
     optional: true, // migrasi 018
+    lazy: true, // data besar: dimuat per client saat menu Versioning Object / tab Object dibuka
     columns: ['id', 'clientId', 'period', 'fileName', 'summary', 'details', 'appliedAt', 'byEmail', 'createdAt', 'updatedAt'],
   },
   reminderLogs: {
@@ -158,13 +161,25 @@ export async function isAdminRemote() {
 
 /* ---------- Baca ---------- */
 
-export async function fetchTable(key) {
+/**
+ * Ambil semua baris tabel (opsional filter kolom = nilai, mis. { clientId }).
+ * Halaman pertama sekaligus menghitung jumlah baris; halaman berikutnya diambil paralel.
+ */
+export async function fetchTable(key, where = {}) {
   const c = await client();
-  const rows = [];
-  for (let from = 0; ; from += PAGE) {
-    const data = must(await c.from(TABLES[key].table).select('*').order('id').range(from, from + PAGE - 1));
-    rows.push(...data);
-    if (data.length < PAGE) break;
+  const query = (opts) => {
+    let q = c.from(TABLES[key].table).select('*', opts);
+    Object.entries(where).forEach(([k, v]) => (q = q.eq(snake(k), v)));
+    return q.order('id');
+  };
+  const first = await query({ count: 'exact' }).range(0, PAGE - 1);
+  const rows = [...must(first)];
+  const total = first.count ?? rows.length;
+  const starts = [];
+  for (let from = PAGE; from < total; from += PAGE) starts.push(from);
+  for (let i = 0; i < starts.length; i += 6) {
+    const pages = await Promise.all(starts.slice(i, i + 6).map(async (from) => must(await query().range(from, from + PAGE - 1))));
+    pages.forEach((d) => rows.push(...d));
   }
   return rows.map((r) => fromRow(key, r));
 }
@@ -179,9 +194,11 @@ export async function fetchSettings() {
 
 export async function upsertRows(key, rows) {
   const c = await client();
-  for (let i = 0; i < rows.length; i += 500) {
-    must(await c.from(TABLES[key].table).upsert(rows.slice(i, i + 500).map((r) => toRow(key, r))));
-  }
+  const parts = [];
+  for (let i = 0; i < rows.length; i += 500) parts.push(rows.slice(i, i + 500));
+  // beberapa batch paralel (ribuan baris, mis. rekon object)
+  for (let i = 0; i < parts.length; i += 4)
+    await Promise.all(parts.slice(i, i + 4).map(async (part) => must(await c.from(TABLES[key].table).upsert(part.map((r) => toRow(key, r))))));
 }
 
 export const upsertRow = (key, row) => upsertRows(key, [row]);
@@ -231,7 +248,8 @@ export const missingTables = new Set();
 export async function subscribe(handler) {
   const c = await client();
   let channel = c.channel('pm-sync');
-  Object.values(TABLES).forEach(({ table }) => {
+  Object.values(TABLES).forEach(({ table, lazy }) => {
+    if (lazy) return; // data besar (Versioning Object): tidak realtime, dimuat ulang saat menu dibuka
     if (missingTables.has(table)) return; // tabel opsional yang belum dibuat
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, (p) => {
       const key = tableToKey[table];

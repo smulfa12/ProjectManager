@@ -65,18 +65,48 @@ export async function loadAll() {
     return;
   }
   // tabel opsional (migrasi baru belum dijalankan) → kosong, aplikasi tetap jalan
-  const rows = await Promise.all(KEYS.map((k) => db.fetchTable(k).catch((err) => {
+  // tabel "lazy" (data besar) tidak ikut dimuat saat login — lihat ensure()
+  const keys = KEYS.filter((k) => !db.TABLES[k].lazy);
+  const rows = await Promise.all(keys.map((k) => db.fetchTable(k).catch((err) => {
     if (!db.TABLES[k].optional) throw err;
     db.missingTables.add(db.TABLES[k].table);
     console.warn(`Tabel ${db.TABLES[k].table} belum ada — jalankan migrasi database terbaru`, err);
     return [];
   })));
-  KEYS.forEach((k, i) => (data[k] = rows[i]));
+  keys.forEach((k, i) => (data[k] = rows[i]));
+  loaded.clear(); // data lazy dimuat ulang saat dibuka lagi
   settings = await db.fetchSettings();
   emit({ all: true });
 }
 
+/**
+ * Muat tabel "lazy" untuk satu client (sekali; dimuat ulang setelah loadAll berikutnya).
+ * Mode lokal: data sudah ada di memori.
+ */
+const loaded = new Map(); // `${key}:${clientId}` → Promise
+export function ensure(key, clientId) {
+  if (mode() === 'local' || !clientId) return Promise.resolve();
+  const id = `${key}:${clientId}`;
+  if (!loaded.has(id)) {
+    const p = db
+      .fetchTable(key, { clientId })
+      .then((rows) => {
+        data[key] = [...data[key].filter((r) => r.clientId !== clientId), ...rows];
+      })
+      .catch((err) => {
+        loaded.delete(id);
+        if (!db.TABLES[key].optional) throw err;
+        db.missingTables.add(db.TABLES[key].table);
+        console.warn(`Tabel ${db.TABLES[key].table} belum ada — jalankan migrasi database terbaru`, err);
+      });
+    loaded.set(id, p);
+  }
+  return loaded.get(id);
+}
+export const isLoaded = (key, clientId) => mode() === 'local' || loaded.has(`${key}:${clientId}`);
+
 export function clearMemory() {
+  loaded.clear();
   KEYS.forEach((k) => (data[k] = []));
   settings = {};
 }
@@ -140,8 +170,24 @@ export async function remove(key, id) {
 
 /** Simpan banyak baris sekaligus (dipakai import data contoh). */
 export async function bulkAdd(key, rows) {
-  rows.forEach((r) => putLocal(key, r));
-  await commit(key, () => (data[key] = data[key].filter((r) => !rows.some((x) => x.id === r.id))), () => db.upsertRows(key, rows));
+  // pakai indeks id → posisi supaya cepat untuk ribuan baris (rekon object)
+  const pos = new Map(data[key].map((r, i) => [r.id, i]));
+  const before = new Map();
+  rows.forEach((r) => {
+    const i = pos.get(r.id);
+    if (i === undefined) {
+      pos.set(r.id, data[key].length);
+      data[key].push(r);
+    } else {
+      before.set(r.id, data[key][i]);
+      data[key][i] = r;
+    }
+  });
+  const undo = () => {
+    const ids = new Set(rows.map((r) => r.id));
+    data[key] = data[key].filter((r) => !ids.has(r.id) || before.has(r.id)).map((r) => before.get(r.id) || r);
+  };
+  await commit(key, undo, () => db.upsertRows(key, rows));
 }
 
 /** Hapus banyak baris sekaligus. */
