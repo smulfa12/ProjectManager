@@ -207,6 +207,8 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
     .sort((a, b) => clients.nameOf(a.p.clientId).localeCompare(clients.nameOf(b.p.clientId)) || b.at.localeCompare(a.at));
   // status di slide = status Live / Closed yang dicapai (walau sesudahnya status berubah lagi)
   const doneItem = (make) => (x, i) => ({ ...make(x.p, i), status: x.to, _done: x.at.slice(0, 10) });
+  const inRows = new Set(rows.map((p) => p.id));
+  const carry = filter.from ? report.select({ ...filter, from: '', scope: '' }).filter((p) => !inRows.has(p.id) && !isFinishStatus(p.status)) : [];
   const slaRows = master.prlPriorities().map((pr) => {
     const list = prl.filter((p) => p.priority === pr && p.slaPermDue);
     const s = list.map((p) => sla.status(p).perm.key);
@@ -246,6 +248,9 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
       prl: prl.map(prlItem),
       // tiket yang Live / Closed dalam periode (dan batas 1 bulan) — sumber slide {{status=Live, Closed}},
       // walau tanggal lapor / mulainya di luar periode (sama dengan daftar Jira Live / Closed)
+      // tiket yang masih berjalan tetapi tanggalnya sebelum awal periode (carry over) — ikut di slide {{status=…}}
+      projectCarry: carry.filter((p) => !sla.applies(p)).map(crItem),
+      prlCarry: carry.filter(sla.applies).map(prlItem),
       projectDone: done.filter((x) => !sla.applies(x.p)).map(doneItem(crItem)),
       prlDone: done.filter((x) => sla.applies(x.p)).map(doneItem(prlItem)),
       live: live.map((x, i) => ({ no: i + 1, jira: x.p.jiraNo || x.p.code, nama: x.p.title || x.p.outstanding || '', client: clients.nameOf(x.p.clientId), tipe: x.p.type || '', pic_mlpt: x.p.picMlpt || '', status_awal: x.from, status_akhir: x.to, alur: x.path, tanggal: dl(x.at) })),
@@ -292,9 +297,9 @@ function byStatus(g, statuses) {
   const set = new Set(statuses);
   // status Live / Closed diambil dari tiket yang Live / Closed dalam periode (dan batas 1 bulan);
   // status lain dari tiket laporan biasa
-  const pick = (list, doneList = []) => [...list.filter((x) => set.has(x.status) && !x._done), ...doneList.filter((x) => set.has(x.status))];
+  const pick = (list, doneList = [], carryList = []) => [...[...list, ...carryList].filter((x) => set.has(x.status) && !x._done), ...doneList.filter((x) => set.has(x.status))];
   const renum = (list) => list.map((x, i) => ('no' in x ? { ...x, no: i + 1 } : x));
-  const lists = { ...g.lists, project: renum(pick(g.lists.project, g.lists.projectDone)), prl: renum(pick(g.lists.prl, g.lists.prlDone)), update: renum(g.lists.update.filter((x) => set.has(x.status))) };
+  const lists = { ...g.lists, project: renum(pick(g.lists.project, g.lists.projectDone, g.lists.projectCarry)), prl: renum(pick(g.lists.prl, g.lists.prlDone, g.lists.prlCarry)), update: renum(g.lists.update.filter((x) => set.has(x.status))) };
   return { ...g, lists, scalars: { ...g.scalars, status_filter: statuses.join(', ') || '(status tidak ditemukan)', jumlah_project: num(lists.project.length), jumlah_prl: num(lists.prl.length) } };
 }
 
