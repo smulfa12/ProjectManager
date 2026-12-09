@@ -84,12 +84,12 @@ export async function loadAll() {
  * Mode lokal: data sudah ada di memori.
  */
 const loaded = new Map(); // `${key}:${clientId}` → Promise
-export function ensure(key, clientId) {
+export function ensure(key, clientId, onProgress) {
   if (mode() === 'local' || !clientId) return Promise.resolve();
   const id = `${key}:${clientId}`;
   if (!loaded.has(id)) {
     const p = db
-      .fetchTable(key, { clientId })
+      .fetchLazy(key, clientId, onProgress)
       .then((rows) => {
         data[key] = [...data[key].filter((r) => r.clientId !== clientId), ...rows];
       })
@@ -105,6 +105,11 @@ export function ensure(key, clientId) {
     loaded.set(id, p);
   }
   return loaded.get(id);
+}
+/** Ubah data di memori saja (mis. kolom berat yang baru dimuat), tanpa menyimpan ke database. */
+export function patchMemory(key, id, patch) {
+  const i = data[key].findIndex((r) => r.id === id);
+  if (i >= 0) data[key][i] = { ...data[key][i], ...patch };
 }
 export const isLoaded = (key, clientId) => mode() === 'local' || loaded.has(`${key}:${clientId}`);
 

@@ -14,6 +14,7 @@ import * as auth from './auth.service.js';
 import * as projects from './project.service.js';
 import * as master from './master.service.js';
 import * as excel from './excel.service.js';
+import * as db from './database.service.js';
 
 /* ---------- Format tanggal & jam ---------- */
 
@@ -97,7 +98,15 @@ export const isLive = (status) => /^(live|clos)/i.test(String(status || '').trim
 const allowed = () => new Set(auth.allowedClientIds());
 const TABLE_KEYS = ['objects', 'objectChanges', 'objectRecons'];
 /** Muat data object satu client dari database (data besar → tidak ikut dimuat saat login). */
-export const load = (clientId) => Promise.all(TABLE_KEYS.map((k) => store.ensure(k, clientId)));
+export const load = (clientId, onProgress) => Promise.all(TABLE_KEYS.map((k) => store.ensure(k, clientId, k === 'objects' ? onProgress : undefined)));
+
+/** Detail rekon (tidak ikut dimuat di daftar riwayat) — diambil saat rekon dibuka. */
+export async function reconDetails(recon) {
+  if (!recon?._lite) return recon;
+  const details = await db.fetchField('objectRecons', recon.id, 'details');
+  store.patchMemory('objectRecons', recon.id, { details: details || [], _lite: false });
+  return store.get('objectRecons', recon.id);
+}
 export const isLoaded = (clientId) => TABLE_KEYS.every((k) => store.isLoaded(k, clientId));
 export const latest = (clientId) => store.filter('objects', (o) => o.clientId === clientId);
 export const latestMap = (clientId) => new Map(latest(clientId).map((o) => [keyOf(o), o]));

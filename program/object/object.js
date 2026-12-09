@@ -162,6 +162,12 @@ function tabRecon(el, f, save) {
   const can = auth.canClient(f.clientId);
   const month = today().slice(0, 7);
   const viewing = f.reconId ? list.find((r) => r.id === f.reconId) : null;
+  if (viewing?._lite) {
+    // detail rekon diambil saat dibuka
+    el.innerHTML = '<div class="card"><p class="muted">⏳ Memuat detail rekon…</p></div>';
+    objects.reconDetails(viewing).then(() => el.isConnected && tabRecon(el, f, save)).catch((err) => (el.innerHTML = `<div class="card text-red">⚠️ ${esc(err.message)}</div>`));
+    return;
+  }
   const live = lastResult && lastResult.clientId === f.clientId && viewing && lastResult.reconId === viewing.id;
   const result = viewing ? (live ? lastResult.result : { summary: viewing.summary || {}, rows: (viewing.details || []).map(objects.expand) }) : null;
   el.innerHTML = `
@@ -327,9 +333,13 @@ export default {
       f.tab = t;
       save();
       if (!objects.isLoaded(f.clientId)) {
-        body.innerHTML = '<div class="card"><p class="muted">⏳ Memuat data object…</p></div>';
+        body.innerHTML = '<div class="card"><p class="muted" data-progress>⏳ Memuat data object…</p></div>';
         const cid = f.clientId;
-        objects.load(cid).then(() => {
+        const prog = (n) => {
+          const x = body.querySelector('[data-progress]');
+          if (x && f.clientId === cid) x.textContent = `⏳ Memuat data object… ${number(n)} object`;
+        };
+        objects.load(cid, prog).then(() => {
           if (!body.isConnected || f.clientId !== cid || !objects.isLoaded(cid)) return;
           if (db.missingTables.has('pm_objects')) el.querySelector('[data-missing]').innerHTML = '<div class="card card--soft text-red">⚠️ Tabel Versioning Object belum ada di database — jalankan migrasi <b>018_object_versioning.sql</b> di Supabase.</div>';
           show(f.tab);
