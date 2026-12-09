@@ -16,6 +16,7 @@ export const MENU = [
   { path: '/project', section: 'project', icon: '📁', label: 'List Project', group: 'Project' },
   { path: '/meeting', section: 'meeting', icon: '📝', label: 'Weekly Meeting', group: 'Project' },
   { path: '/activity', section: 'activity', icon: '🗓️', label: 'Activity Member', group: 'Project' },
+  { path: '/object', section: 'object', icon: '🧩', label: 'Versioning Object', group: 'Project' },
   { path: '/client', section: 'client', icon: '🏦', label: 'Monitoring Client', group: 'Client' },
   { path: '/attention', section: 'attention', icon: '⚠️', label: 'Need Attention', group: 'Client' },
   { path: '/trend', section: 'trend', icon: '📈', label: 'History Trend', group: 'Laporan' },
