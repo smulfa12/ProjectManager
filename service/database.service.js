@@ -58,6 +58,7 @@ export const TABLES = {
   objectRecons: {
     table: 'pm_object_recons',
     optional: true, // migrasi 018
+    heavy: ['details'], // tidak ikut diambil di daftar; dimuat saat rekon dibuka (fetchField)
     lazy: true, // data besar: dimuat per client saat menu Versioning Object / tab Object dibuka
     columns: ['id', 'clientId', 'period', 'fileName', 'summary', 'details', 'appliedAt', 'byEmail', 'createdAt', 'updatedAt'],
   },
@@ -90,8 +91,9 @@ export function cleanValue(v) {
 
 export function toRow(key, obj) {
   const out = {};
+  const skip = obj._lite ? TABLES[key].heavy || [] : []; // kolom berat yang belum dimuat → jangan ditimpa
   TABLES[key].columns.forEach((c) => {
-    if (c in obj) out[snake(c)] = obj[c] === '' ? null : cleanValue(obj[c]);
+    if (c in obj && !skip.includes(c)) out[snake(c)] = obj[c] === '' ? null : cleanValue(obj[c]);
   });
   return out;
 }
@@ -160,6 +162,35 @@ export async function isAdminRemote() {
 }
 
 /* ---------- Baca ---------- */
+
+/**
+ * Ambil baris tabel besar per client dengan keyset (id > terakhir) — cepat dengan index (client_id, id).
+ * Kolom "heavy" tidak diambil (baris ditandai _lite). onProgress(jumlah) dipanggil tiap halaman.
+ */
+export async function fetchLazy(key, clientId, onProgress) {
+  const c = await client();
+  const t = TABLES[key];
+  const cols = t.heavy ? t.columns.filter((x) => !t.heavy.includes(x)).map(snake).join(',') : '*';
+  const rows = [];
+  let last = '';
+  for (;;) {
+    let q = c.from(t.table).select(cols).eq('client_id', clientId).order('id').limit(PAGE);
+    if (last) q = q.gt('id', last);
+    const data = must(await q);
+    rows.push(...data);
+    onProgress?.(rows.length);
+    if (data.length < PAGE) break;
+    last = data[data.length - 1].id;
+  }
+  return rows.map((r) => (t.heavy ? { ...fromRow(key, r), _lite: true } : fromRow(key, r)));
+}
+
+/** Ambil satu kolom satu baris (mis. detail rekon). */
+export async function fetchField(key, id, field) {
+  const c = await client();
+  const data = must(await c.from(TABLES[key].table).select(snake(field)).eq('id', id).maybeSingle());
+  return data ? fromRow(key, data)[field] : undefined;
+}
 
 /**
  * Ambil semua baris tabel (opsional filter kolom = nilai, mis. { clientId }).
