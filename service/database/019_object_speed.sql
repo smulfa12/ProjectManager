@@ -27,8 +27,8 @@ begin
   foreach t in array array['pm_objects', 'pm_object_changes', 'pm_object_recons'] loop
     execute format('drop policy if exists "per client" on public.%I', t);
     execute format('create policy "per client" on public.%I for all to authenticated '
-      || 'using ((select public.pm_is_admin()) or client_id = any ((select public.pm_my_client_ids()))) '
-      || 'with check ((select public.pm_is_admin()) or client_id = any ((select public.pm_my_client_ids())))', t);
+      || 'using ((select public.pm_is_admin()) or client_id = any ((select public.pm_my_client_ids())::text[])) '
+      || 'with check ((select public.pm_is_admin()) or client_id = any ((select public.pm_my_client_ids())::text[]))', t);
   end loop;
 end $$;
 
