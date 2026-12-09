@@ -330,10 +330,10 @@ export default {
         body.innerHTML = '<div class="card"><p class="muted">⏳ Memuat data object…</p></div>';
         const cid = f.clientId;
         objects.load(cid).then(() => {
-          if (!body.isConnected || f.clientId !== cid) return;
+          if (!body.isConnected || f.clientId !== cid || !objects.isLoaded(cid)) return;
           if (db.missingTables.has('pm_objects')) el.querySelector('[data-missing]').innerHTML = '<div class="card card--soft text-red">⚠️ Tabel Versioning Object belum ada di database — jalankan migrasi <b>018_object_versioning.sql</b> di Supabase.</div>';
           show(f.tab);
-        }).catch((err) => (body.innerHTML = `<div class="card text-red">${esc(err.message)}</div>`));
+        }).catch((err) => (body.innerHTML = `<div class="card text-red">⚠️ Gagal memuat data object: ${esc(err.message || String(err))} <button class="btn btn--ghost btn--sm" data-retry>↻ Coba lagi</button></div>`, body.querySelector('[data-retry]').onclick = () => show(f.tab)));
         return;
       }
       if (t === 'latest') tabLatest(body, f, save);

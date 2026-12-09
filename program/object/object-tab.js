@@ -13,7 +13,7 @@ const { fmtStamp, fmtDate } = objects;
 export function tabObjects(el, p, redraw) {
   if (!objects.isLoaded(p.clientId)) {
     el.innerHTML = '<div class="card"><p class="muted">⏳ Memuat data object…</p></div>';
-    objects.load(p.clientId).then(() => el.isConnected && tabObjects(el, p, redraw)).catch((err) => (el.innerHTML = `<div class="card text-red">${esc(err.message)}</div>`));
+    objects.load(p.clientId).then(() => el.isConnected && objects.isLoaded(p.clientId) && tabObjects(el, p, redraw)).catch((err) => (el.innerHTML = `<div class="card text-red">${esc(err.message)}</div>`));
     return;
   }
   const list = objects.changes({ projectId: p.id });

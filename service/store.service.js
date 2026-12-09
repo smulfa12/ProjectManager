@@ -68,7 +68,7 @@ export async function loadAll() {
   // tabel "lazy" (data besar) tidak ikut dimuat saat login — lihat ensure()
   const keys = KEYS.filter((k) => !db.TABLES[k].lazy);
   const rows = await Promise.all(keys.map((k) => db.fetchTable(k).catch((err) => {
-    if (!db.TABLES[k].optional) throw err;
+    if (!db.TABLES[k].optional || !db.isMissingTable(err)) throw err;
     db.missingTables.add(db.TABLES[k].table);
     console.warn(`Tabel ${db.TABLES[k].table} belum ada — jalankan migrasi database terbaru`, err);
     return [];
@@ -94,8 +94,11 @@ export function ensure(key, clientId) {
         data[key] = [...data[key].filter((r) => r.clientId !== clientId), ...rows];
       })
       .catch((err) => {
-        loaded.delete(id);
-        if (!db.TABLES[key].optional) throw err;
+        // tabel belum dibuat → dianggap kosong; error lain (jaringan, timeout) → boleh dicoba lagi
+        if (!db.TABLES[key].optional || !db.isMissingTable(err)) {
+          loaded.delete(id);
+          throw err;
+        }
         db.missingTables.add(db.TABLES[key].table);
         console.warn(`Tabel ${db.TABLES[key].table} belum ada — jalankan migrasi database terbaru`, err);
       });
