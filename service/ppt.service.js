@@ -115,8 +115,8 @@ export const SCALARS = {
 };
 
 export const LISTS = {
-  project: { label: 'Project / CR', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'modul', 'pic_bank', 'pic_mlpt', 'status', 'start', 'target', 'submit', 'selesai', 'mandays', 'revenue', 'update', 'tgl_update'] },
-  prl: { label: 'PRL', fields: ['no', 'jira', 'nama', 'client', 'modul', 'prioritas', 'pic_bank', 'pic_mlpt', 'lapor', 'submit', 'batas_sementara', 'sla_sementara', 'batas_permanen', 'sla_permanen', 'status', 'update', 'tgl_update'] },
+  project: { label: 'Project / CR', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'modul', 'pic_bank', 'pic_mlpt', 'status', 'start', 'target', 'submit', 'selesai', 'mandays', 'revenue', 'update', 'tgl_update', 'tgl_live', 'remark'] },
+  prl: { label: 'PRL', fields: ['no', 'jira', 'nama', 'client', 'modul', 'prioritas', 'pic_bank', 'pic_mlpt', 'lapor', 'submit', 'batas_sementara', 'sla_sementara', 'batas_permanen', 'sla_permanen', 'status', 'update', 'tgl_update', 'tgl_live', 'remark'] },
   live: { label: 'Jira Live / Closed', fields: ['no', 'jira', 'nama', 'client', 'tipe', 'pic_mlpt', 'status_awal', 'status_akhir', 'alur', 'tanggal'] },
   update: { label: 'History update dalam periode', fields: ['no', 'tanggal', 'jira', 'nama', 'client', 'status', 'isi', 'oleh'] },
   client: { label: 'Ringkasan per client (Semua client)', fields: ['no', 'nama', 'kode', 'total_tiket', 'total_cr', 'total_prl', 'belum_selesai', 'selesai', 'prl_lewat_sla', 'jumlah_live', 'jumlah_attention', 'mandays', 'revenue', 'gross_profit'] },
@@ -136,6 +136,19 @@ const jiraNum = (j) => {
 };
 const byJiraDesc = (a, b) => jiraNum(b.jira) - jiraNum(a.jira) || String(a.jira || '').localeCompare(String(b.jira || ''));
 const sortJira = (list) => [...list].sort(byJiraDesc).map((x, i) => ('no' in x ? { ...x, no: i + 1 } : x));
+/**
+ * Update terakhir: catatan History terbaru; bila tidak ada, baris PERTAMA Remark (format tracker
+ * "13/11/26 : Live" → tanggal 13 Nov 2026, isi "Live").
+ */
+function latestUpdate(p) {
+  const lu = lastUpdate(p);
+  if (lu) return { tgl: dl(lu.createdAt), isi: lu.note };
+  const line = String(p.remark || '').split(/\r?\n/).map((x) => x.trim()).find(Boolean) || '';
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})\s*[:\-–]?\s*(.*)$/.exec(line);
+  if (!m) return { tgl: '', isi: line };
+  const y = m[3].length === 2 ? `20${m[3]}` : m[3];
+  return { tgl: dl(`${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`), isi: m[4] };
+}
 const num = (v) => (Number(v) ? number(v) : '0');
 
 /**
@@ -194,8 +207,9 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
   const sum = (list, f) => list.reduce((s, p) => s + (Number(p[f]) || 0), 0);
   const live = report.liveChanges({ ...filter, statuses: liveStatuses }).filter((x) => !cutoff || x.at.slice(0, 10) >= cutoff);
   const base = (p, i) => {
-    const lu = lastUpdate(p);
-    return { no: i + 1, jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), tipe: p.type || '', modul: p.module || '', pic_bank: p.picBank || '', pic_mlpt: p.picMlpt || '', status: p.status || '', _done: isFinishStatus(p.status) ? reachedAt(p) : '', submit: dl(submitOf(p).date), update: lu?.note || p.remark || '', tgl_update: lu ? dl(lu.createdAt) : '' };
+    const lu = latestUpdate(p);
+    const done = isFinishStatus(p.status) ? reachedAt(p) : '';
+    return { no: i + 1, jira: p.jiraNo || p.code, nama: p.title || p.outstanding || '', client: clients.nameOf(p.clientId), tipe: p.type || '', modul: p.module || '', pic_bank: p.picBank || '', pic_mlpt: p.picMlpt || '', status: p.status || '', _done: done, submit: dl(submitOf(p).date), update: lu.isi, tgl_update: lu.tgl, remark: p.remark || '', tgl_live: done ? dl(done) : '' };
   };
   const updates = rows
     .flatMap((p) => projects.history(p.id).filter((h) => h.action === 'note' && h.note && inRange(h.createdAt.slice(0, 10), filter)).map((h) => ({ h, p })))
@@ -213,7 +227,7 @@ function buildOne(filter, liveStatuses = [], cutoff = '') {
     .filter((x) => !cutoff || x.at.slice(0, 10) >= cutoff)
     .sort((a, b) => clients.nameOf(a.p.clientId).localeCompare(clients.nameOf(b.p.clientId)) || b.at.localeCompare(a.at));
   // status di slide = status Live / Closed yang dicapai (walau sesudahnya status berubah lagi)
-  const doneItem = (make) => (x, i) => ({ ...make(x.p, i), status: x.to, _done: x.at.slice(0, 10) });
+  const doneItem = (make) => (x, i) => ({ ...make(x.p, i), status: x.to, _done: x.at.slice(0, 10), tgl_live: dl(x.at) });
   const inRows = new Set(rows.map((p) => p.id));
   const carry = filter.from ? report.select({ ...filter, from: '', scope: '' }).filter((p) => !inRows.has(p.id) && !isFinishStatus(p.status)) : [];
   const slaRows = master.prlPriorities().map((pr) => {
@@ -345,12 +359,37 @@ function mergeRuns(doc) {
 }
 
 /** Ganti penanda di semua teks dalam elemen. item = data baris (untuk {{list.field}}). */
-function fill(el, scalars, item = null, listName = '') {
+function fill(el, scalars, item = null, listName = '', lists = null) {
   [...el.getElementsByTagNameNS(NS_A, 't')].forEach((t) => {
     let s = t.textContent;
-    if (item) s = s.replace(LIST_RE, (m, l, f) => (l === listName ? String(item[f] ?? '') : m));
+    if (item)
+      s = s.replace(LIST_RE, (m, l, f) => {
+        if (l === listName) return String(item[f] ?? '');
+        // penanda list lain di baris yang sama (mis. {{live.tanggal}} di tabel CR) → data tiket yang sama
+        if (lists?.[l]) return String(lists[l].find((x) => item.jira && x.jira === item.jira)?.[f] ?? '');
+        return m;
+      });
     s = s.replace(SCALAR_RE, (m, k) => (k in scalars ? String(scalars[k]) : m));
-    t.textContent = s;
+    setText(t, s);
+  });
+}
+
+/** Isi teks; baris baru (Enter) → pindah baris (a:br) di PowerPoint. */
+function setText(t, s) {
+  const lines = String(s).split(/\r?\n/);
+  t.textContent = lines[0];
+  const r = t.parentNode;
+  if (lines.length < 2 || r?.localName !== 'r' || !r.parentNode) return;
+  const rPr = [...r.childNodes].find((n) => n.localName === 'rPr');
+  let after = r;
+  lines.slice(1).forEach((line) => {
+    const br = r.ownerDocument.createElementNS(NS_A, 'a:br');
+    if (rPr) br.appendChild(rPr.cloneNode(true));
+    const nr = r.cloneNode(true);
+    nr.getElementsByTagNameNS(NS_A, 't')[0].textContent = line;
+    after.parentNode.insertBefore(br, after.nextSibling);
+    br.parentNode.insertBefore(nr, br.nextSibling);
+    after = nr;
   });
 }
 
@@ -364,14 +403,14 @@ function fillSlide(doc, data, chunks) {
     const items = chunks[name] ?? data.lists[name] ?? [];
     if (!items.length) {
       const row = tr.cloneNode(true);
-      fill(row, data.scalars, {}, name);
+      fill(row, data.scalars, {}, name, data.lists);
       const firstT = row.getElementsByTagNameNS(NS_A, 't')[0];
       if (firstT) firstT.textContent = 'Tidak ada data';
       tr.parentNode.insertBefore(row, tr);
     }
     items.forEach((item) => {
       const row = tr.cloneNode(true);
-      fill(row, data.scalars, item, name);
+      fill(row, data.scalars, item, name, { ...data.lists, ...chunks });
       tr.parentNode.insertBefore(row, tr);
     });
     tr.remove();
