@@ -27,7 +27,7 @@ const validDate = (y, m, d) => {
 const iso = (y, m, d) => (validDate(y, m, d) ? `${y}-${pad(m)}-${pad(d)}` : null);
 const digits6 = (v) => {
   if (v === '' || v == null) return '';
-  const s = String(v).trim().replace(/\.0+$/, '');
+  const s = txt(v).replace(/\.0+$/, '');
   return /^\d{1,6}$/.test(s) ? s.padStart(6, '0') : null;
 };
 const fromDateObj = (v) => (v instanceof Date && !Number.isNaN(v.getTime()) ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}` : null);
@@ -81,7 +81,9 @@ export const fmtStamp = (d, t) => [fmtDate(d), t || ''].filter(Boolean).join(' '
 
 /* ---------- Kunci & status ---------- */
 
-const norm = (s) => String(s ?? '').trim().toUpperCase();
+/** Teks bersih: tanpa karakter NUL / kontrol (sering ada di export object), spasi dirapikan. */
+const txt = (s) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').trim();
+const norm = (s) => txt(s).toUpperCase();
 export const keyOf = (o) => `${norm(o.library)}|${norm(o.name)}|${norm(o.type)}`;
 const stamp = (o) => `${o.sourceDate || ''}T${o.sourceTime || ''}`;
 const sameSource = (a, b) => (a.sourceDate || '') === (b.sourceDate || '') && (a.sourceTime || '') === (b.sourceTime || '');
@@ -171,7 +173,7 @@ export function parsePaste(text) {
     const offset = rows[0].length < TICKET_COLUMNS.length && !/^\d+\.?$/.test(String(rows[0][0]).trim()) ? -1 : 0;
     idx = Object.fromEntries(TICKET_KEYS.map((k, i) => [k, k === 'no' && offset ? -1 : i + offset]));
   }
-  const get = (r, k) => (idx[k] >= 0 ? String(r[idx[k]] ?? '').trim() : '');
+  const get = (r, k) => (idx[k] >= 0 ? txt(r[idx[k]]) : '');
   return body.map((r, i) => {
     const errors = [];
     const d = (k, label) => {
@@ -376,10 +378,10 @@ export async function readRecon(file) {
         return v || '';
       };
       rows.push({
-        library, name, type: norm(g('type')), attribute: String(g('attribute') ?? '').trim(), description: String(g('description') ?? '').trim(),
+        library, name, type: norm(g('type')), attribute: txt(g('attribute')), description: txt(g('description')),
         createdDate: val('createdDate', parseMMDDYY, 'Creation Date (MMDDYY)'), createdTime: val('createdTime', parseTime, 'Creation Time (HHMMSS)'),
         sourceDate: val('sourceDate', parseYYMMDD, 'Source Date (YYMMDD)'), sourceTime: val('sourceTime', parseTime, 'Source Time (HHMMSS)'),
-        createdBy: String(g('createdBy') ?? '').trim(),
+        createdBy: txt(g('createdBy')),
       });
     });
     return { rows, errors, sheet: sh.name };
