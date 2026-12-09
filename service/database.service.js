@@ -73,10 +73,22 @@ const snake = (s) => s.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 /** Nilai pengganti NULL untuk kolom non-teks. */
 const EMPTY = { clientIds: [], members: [], changes: [], reminder: true, active: true, mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, freeMandays: 0, pricePerMandays: 0, maintenancePrice: 0, maintenanceTcv: 0, sla: {}, picList: [], periods: [], mandaysDetail: {}, summary: {}, details: [], progress: 0, planHours: 0, dailyHours: 8 };
 
+/**
+ * Buang karakter NUL (\u0000) & kontrol lain — PostgreSQL menolaknya ("unsupported Unicode escape
+ * sequence"). Sering terbawa dari Excel / export sistem lain (mis. deskripsi object).
+ */
+const CTRL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+export function cleanValue(v) {
+  if (typeof v === 'string') return v.replace(CTRL_RE, '');
+  if (Array.isArray(v)) return v.map(cleanValue);
+  if (v && typeof v === 'object' && !(v instanceof Date)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cleanValue(x)]));
+  return v;
+}
+
 export function toRow(key, obj) {
   const out = {};
   TABLES[key].columns.forEach((c) => {
-    if (c in obj) out[snake(c)] = obj[c] === '' ? null : obj[c];
+    if (c in obj) out[snake(c)] = obj[c] === '' ? null : cleanValue(obj[c]);
   });
   return out;
 }
