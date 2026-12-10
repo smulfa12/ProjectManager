@@ -162,7 +162,7 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
   const recalc = (fill) => {
     const r = projects.calculate({ clientId: form.clientId.value, mandays: form.mandays.value, costType: form.costType.value, entertainCost: parseNumber(form.entertainCost.value), overheadCost: parseNumber(form.overheadCost.value) });
     hint.innerHTML = form.clientId.value
-      ? `<span class="muted small">Harga client ${rupiah(r.rate)}/MD · biaya internal ${rupiah(master.finance().costPerMandays)}/MD (= ${rupiah(r.cost)}) · GP = Revenue − biaya mandays − Entertain/Gift/Training − Overhead${form.costType.value === 'Free Mandays' ? ' · Free Mandays: tidak ditagihkan, memotong kuota free mandays client' : form.costType.value !== 'Cost' ? ' · tidak ditagihkan' : ''}</span>`
+      ? `<span class="muted small">Harga client ${rupiah(r.rate)}/MD · biaya internal ${rupiah(master.finance().costPerMandays)}/MD (= ${rupiah(r.cost)}) · ${form.costType.value === 'Cost' ? 'GP = Revenue − biaya mandays − Entertain/Gift/Training − Overhead' : 'GP = 0 (tidak dihitung rugi)'}${form.costType.value === 'Free Mandays' ? ' · Free Mandays: tidak ditagihkan, memotong kuota free mandays client' : form.costType.value !== 'Cost' ? ' · tidak ditagihkan' : ''}</span>`
       : '';
     if (!fill) return;
     form.priceTcv.value = moneyValue(r.priceTcv);
