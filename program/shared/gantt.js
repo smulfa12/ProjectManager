@@ -78,7 +78,7 @@ export function ganttChart(el, { groups, from, to, zoom = 'day', onOpen, label }
       <div class="gantt__row" data-open="${esc(a.id)}">
         <div class="gantt__label">
           <span class="dot tone-${st.tone}"></span>
-          <div class="gantt__label-text"><b>${esc(a.title)}</b><small>${label ? label(a) : ''}</small></div>
+          <div class="gantt__label-text"><b>${esc(a.title)}</b>${(() => { const t = label ? label(a) : ''; return `<small title="${t}">${t}</small>`; })()}</div>
           <span class="gantt__pct">${a.progress || 0}%</span>
         </div>
         <div class="gantt__track" style="width:${width}px">
