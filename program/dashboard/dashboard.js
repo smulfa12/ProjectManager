@@ -7,11 +7,12 @@ import * as projects from '../../service/project.service.js';
 import * as clients from '../../service/client.service.js';
 import * as master from '../../service/master.service.js';
 import * as members from '../../service/member.service.js';
+import * as activities from '../../service/activity.service.js';
 import * as auth from '../../service/auth.service.js';
 import { loadDemo } from '../../service/demo.service.js';
 import * as followup from '../../service/followup.service.js';
-import { esc, pageHeader, periodFilter, statCard, barList, options, emptyState, progressBar, attempt, badge } from '../../service/ui.service.js';
-import { number, md, rupiahShort, pct, dateLabel, today } from '../../service/format.service.js';
+import { esc, pageHeader, periodFilter, statCard, barList, options, emptyState, progressBar, attempt, badge, openModal } from '../../service/ui.service.js';
+import { number, md, rupiahShort, pct, dateLabel, today, addDays } from '../../service/format.service.js';
 
 const FU_LIMIT = 8;
 
@@ -60,6 +61,51 @@ function followupCard() {
 }
 
 const utilTone = (u) => (u > 100 ? 'red' : u >= 75 ? 'amber' : u > 0 ? 'green' : 'gray');
+
+const KIND_LABEL = { step: 'Step SDLC', project: 'Project', maintenance: 'Maintenance', internal: 'Internal', sla: 'SLA PRL' };
+
+/** Rincian %workload satu member: activity yang dihitung (jam/hari bisa diubah) & yang tidak dihitung. */
+function openWorkloadDetail(memberId, onChanged) {
+  const m = members.get ? members.get(memberId) : null;
+  const range = { from: today(), to: addDays(today(), 13) };
+  const modal = openModal({ title: `🧑‍💻 Rincian workload — ${m?.name || ''}`, wide: true, body: '<div data-wl-body></div>' });
+  const body = modal.el.querySelector('[data-wl-body]');
+  const draw = () => {
+    const load = activities.memberLoad(memberId, range);
+    const cap = load.capacityDays * (Number(m?.dailyHours) || 8);
+    const util = cap ? (load.plannedHours / cap) * 100 : 0;
+    const row = (x) => {
+      const a = x.activity;
+      return `<tr class="${x.counted ? '' : 'is-muted'}">
+        <td><b>${esc(a.title)}</b><br /><small class="muted">${esc(activities.scopeCode(a))} · ${KIND_LABEL[x.kind] || x.kind}</small></td>
+        <td class="small nowrap">${dateLabel(a.planStart)} – ${dateLabel(a.planEnd)}</td>
+        <td class="num">${x.overlap}</td>
+        <td class="num"><input class="input input--sm num wl-alloc" type="number" min="0" max="24" step="0.5" data-alloc-id="${esc(a.id)}" value="${esc(Math.round(x.perDay * 10) / 10)}" ${x.counted ? '' : 'disabled'} /></td>
+        <td class="small muted">${esc(x.source)}</td>
+        <td class="num"><b>${x.counted ? number(Math.round(x.hours * 10) / 10) : '-'}</b></td>
+        <td class="small">${x.counted ? '' : `<span class="muted">${esc(x.reason)}</span>`}</td>
+      </tr>`;
+    };
+    body.innerHTML = `
+      <p class="small">2 minggu ke depan (${dateLabel(range.from)} – ${dateLabel(range.to)}): kapasitas <b>${load.capacityDays} hari kerja × ${Number(m?.dailyHours) || 8} jam = ${number(cap)} jam</b> · jam dihitung <b>${number(Math.round(load.plannedHours))} jam</b> → <span class="badge tone-${utilTone(util)}">${pct(util)}</span></p>
+      ${load.items.length
+        ? `<div class="table-wrap"><table class="table table--compact">
+            <thead><tr><th>Activity</th><th>Rencana</th><th class="num" title="Hari kerja yang jatuh di 2 minggu ini">Hari</th><th class="num">Jam/hari</th><th>Sumber</th><th class="num">Jam dihitung</th><th>Catatan</th></tr></thead>
+            <tbody>${load.items.map(row).join('')}</tbody>
+          </table></div>`
+        : '<p class="muted">Tidak ada activity aktif di 2 minggu ke depan.</p>'}
+      <p class="muted small">Ubah <b>Jam/hari</b> lalu tekan Enter / pindah kolom untuk menyimpan sebagai Alokasi activity. Sumber: <b>Alokasi</b> (diisi di activity) → <b>Estimasi</b> jam total dibagi hari kerja → <b>Default</b> per jenis (Setting → Master Data). Step SDLC yang tidak dicentang "Masuk workload", activity UAT/BAST/Waiting/Approval & project hold tidak dihitung.</p>`;
+    body.querySelectorAll('[data-alloc-id]').forEach((inp) =>
+      inp.addEventListener('change', async () => {
+        if (await attempt(() => activities.setAlloc(inp.dataset.allocId, inp.value).then(() => true), 'Alokasi disimpan')) {
+          draw();
+          onChanged?.();
+        }
+      })
+    );
+  };
+  draw();
+}
 
 function render(el, state) {
   let data = workload.build(state);
@@ -178,7 +224,7 @@ function render(el, state) {
             <li>
               ${members.avatar(r.member, 34)}
               <div class="grow">
-                <div class="row-between"><b>${esc(r.member.name)}</b><span class="badge tone-${utilTone(r.utilization)}" title="Jam rencana ${Math.round(r.plannedHours)} / kapasitas ${Math.round(r.capacity)} jam (2 minggu ke depan). Estimasi jam kosong = 8 jam/hari. Yang dihitung hanya step Requirement Gathering, Development & SIT (atur di Setting SDLC) + activity manual/maintenance/SLA; UAT, BAST, Approval, Waiting & project hold tidak dihitung.">${pct(r.utilization)}</span></div>
+                <div class="row-between"><b>${esc(r.member.name)}</b><button type="button" class="badge badge--btn tone-${utilTone(r.utilization)}" data-wl-member="${esc(r.member.id)}" title="Klik untuk rincian. "Jam rencana ${Math.round(r.plannedHours)} / kapasitas ${Math.round(r.capacity)} jam (2 minggu ke depan).">${pct(r.utilization)}</button></div>
                 <div class="muted small">${esc(r.member.team || '-')} · ${r.projects} project · ${r.open} activity open${r.overdue ? ` · <span class="text-red">${r.overdue} terlambat</span>` : ''}${r.held ? ` · ⏸ ${r.held} hold` : ''}</div>
                 ${progressBar(Math.min(r.utilization, 100), utilTone(r.utilization))}
               </div>
@@ -187,6 +233,9 @@ function render(el, state) {
         </ul>
       </section>
     </div>`;
+  box.querySelectorAll('[data-wl-member]').forEach((btn) =>
+    btn.addEventListener('click', () => openWorkloadDetail(btn.dataset.wlMember, () => render(el, state)))
+  );
   box.querySelector('[data-fu-toggle]')?.addEventListener('click', () => {
     try {
       sessionStorage.setItem('pm.fu.all', sessionStorage.getItem('pm.fu.all') === '1' ? '0' : '1');

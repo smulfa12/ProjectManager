@@ -256,3 +256,5 @@ tr[data-open] { cursor: pointer; }
 .combo__opt mark { background: #fff3b0; color: inherit; border-radius: 2px; padding: 0 1px; }
 .combo__group { padding: 8px 10px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .combo__none { padding: 10px; color: var(--muted); }
+.chips--xs { margin-top: 4px; gap: 4px; }
+.chips--xs .chip { padding: 2px 8px; font-size: 11px; }

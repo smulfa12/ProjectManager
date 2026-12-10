@@ -36,6 +36,17 @@ export function renderMaster(el) {
         </section>
 
         <section class="card">
+          <div class="card__head"><h3>🧑‍💻 Alokasi default workload (jam/hari)</h3></div>
+          <form class="form" data-wl>
+            <div class="form-grid form-grid--2">
+              ${master.WORKLOAD_KINDS.map((k) => `<label class="field"><span>${esc(k.label)}</span><input class="input num" type="number" min="0" max="24" step="0.5" name="${k.key}" value="${esc(master.workloadDefaults()[k.key])}" /></label>`).join('')}
+            </div>
+            <p class="muted small">Dipakai untuk %workload bila activity tidak diisi <b>Alokasi (jam/hari)</b> maupun <b>Estimasi jam</b>. Contoh: maintenance rutin 2 jam/hari → housekeeping sebulan tidak lagi dihitung full-time.</p>
+            <div class="form-actions"><button class="btn btn--primary btn--sm">Simpan</button></div>
+          </form>
+        </section>
+
+        <section class="card">
           <div class="card__head"><h3>🔗 Link Jira</h3></div>
           <form class="form" data-links>
             <label class="field"><span>URL dasar tiket (No Jira BV- ditambahkan di belakang)</span><input class="input" name="jiraUrl" value="${esc(master.links().jiraUrl)}" /></label>
@@ -80,6 +91,13 @@ export function renderMaster(el) {
       e.preventDefault();
       const codePrefix = fin2.codePrefix.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || 'PRJ';
       await attempt(() => master.save('pm.finance', { costPerMandays: parseNumber(fin2.costPerMandays.value), overheadPct: Math.max(0, Number(fin2.overheadPct.value) || 0), codePrefix }), 'Disimpan');
+      draw();
+    });
+
+    el.querySelector('[data-wl]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(master.WORKLOAD_KINDS.map((k) => [k.key, Math.max(0, Math.min(24, Number(e.target[k.key].value) || 0))]));
+      await attempt(() => master.save('pm.workload', v), 'Alokasi default disimpan');
       draw();
     });
 
