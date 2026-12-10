@@ -19,6 +19,7 @@ function row(s = {}) {
       <td><input class="input input--sm" data-k="name" value="${esc(s.name || '')}" placeholder="Nama step" /></td>
       <td><input class="input input--sm num" type="number" min="1" step="1" data-k="days" value="${esc(s.days || 1)}" /></td>
       <td><select class="input input--sm" data-k="team">${options(master.teams(), s.team || '', { empty: '-' })}</select></td>
+      <td class="center"><input type="checkbox" data-k="workload" ${sdlc.countsWorkload(s) ? 'checked' : ''} title="Activity step ini dihitung di %workload member" /></td>
       <td class="actions nowrap">
         <button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv="-1" title="Naik">↑</button>
         <button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv="1" title="Turun">↓</button>
@@ -38,7 +39,7 @@ function card(cat, clientId) {
     return `
     <section class="card" data-cat="${cat}" data-inherit>
       <div class="card__head"><h3>${meta.icon} Step SDLC ${esc(meta.label)} <span class="badge tone-gray">memakai SDLC umum</span></h3><span class="muted small">${list.length} step · ${number(days)} hari kerja</span></div>
-      <ol class="sdlc-inherit">${list.map((s) => `<li><b>${esc(s.name)}</b> <span class="muted small">${s.days} hari kerja${s.team ? ' · ' + esc(s.team) : ''}</span></li>`).join('')}</ol>
+      <ol class="sdlc-inherit">${list.map((s) => `<li><b>${esc(s.name)}</b> <span class="muted small">${s.days} hari kerja${s.team ? ' · ' + esc(s.team) : ''}${sdlc.countsWorkload(s) ? ' · masuk workload' : ''}</span></li>`).join('')}</ol>
       <div class="form-actions">
         <button type="button" class="btn btn--primary btn--sm" data-make>✏️ Buat step khusus ${esc(code)} (salin dari umum)</button>
       </div>
@@ -48,7 +49,7 @@ function card(cat, clientId) {
     <section class="card" data-cat="${cat}">
       <div class="card__head"><h3>${meta.icon} Step SDLC ${esc(meta.label)}${custom ? ` <span class="badge tone-purple">khusus ${esc(code)}</span>` : ''}</h3><span class="muted small" data-total></span></div>
       <table class="table table--compact sdlc-table">
-        <thead><tr><th>#</th><th>Step</th><th class="num">Durasi (hari kerja)</th><th>Tim</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>Step</th><th class="num">Durasi (hari kerja)</th><th>Tim</th><th class="center" title="Dihitung di %workload member">Masuk workload</th><th></th></tr></thead>
         <tbody>${sdlc.steps(cat, clientId).map(row).join('')}</tbody>
       </table>
       <div class="form-actions">
@@ -146,6 +147,7 @@ export default {
             name: tr.querySelector('[data-k=name]').value.trim(),
             days: Math.max(1, Math.round(Number(tr.querySelector('[data-k=days]').value) || 1)),
             team: tr.querySelector('[data-k=team]').value,
+            workload: tr.querySelector('[data-k=workload]').checked,
           }));
           if (!list.length || list.some((s) => !s.name)) return toast('Nama step wajib diisi (minimal 1 step)', 'error');
           if (new Set(list.map((s) => s.name.toLowerCase())).size !== list.length) return toast('Nama step tidak boleh sama', 'error');
