@@ -243,7 +243,11 @@ export function applyRemote(evt) {
     data[evt.key] = data[evt.key].filter((r) => r.id !== evt.row.id);
   } else {
     if (local && local.updatedAt === evt.row.updatedAt) return; // perubahan sendiri
-    putLocal(evt.key, evt.row);
+    // pantulan perubahan lama yang datang terlambat (mis. 2 simpan beruntun) → jangan timpa data yang lebih baru
+    const t = (v) => Date.parse(v) || 0;
+    if (local && t(evt.row.updatedAt) && t(evt.row.updatedAt) < t(local.updatedAt)) return;
+    // realtime bisa tidak mengirim kolom besar yang tidak berubah → gabungkan dengan data lokal
+    putLocal(evt.key, local && evt.patch ? { ...local, ...evt.patch } : evt.row);
   }
   emit({ key: evt.key, remote: true });
 }
