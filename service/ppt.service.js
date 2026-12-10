@@ -421,24 +421,37 @@ function fillSlide(doc, data, chunks) {
     });
     tr.remove();
   });
-  // 2) paragraf (di luar tabel) ber-penanda list → diulang
+  // 2) paragraf (di luar tabel) ber-penanda list → diulang per item sebagai satu blok:
+  //    dari paragraf pertama s/d terakhir yang memakai list yang sama dalam satu kotak teks
+  //    (judul/subjudul di antaranya, mis. "Kondisi" / "Tindak Lanjut", ikut diulang per item)
   [...doc.getElementsByTagNameNS(NS_A, 'p')].forEach((p) => {
     if (!p.parentNode) return;
     const names = listsIn(textOf(p));
     if (!names.length) return;
     const name = names[0];
+    const sibs = [...p.parentNode.childNodes].filter((n) => n.localName === 'p');
+    const start = sibs.indexOf(p);
+    let end = start;
+    sibs.forEach((q, i) => { if (i > start && listsIn(textOf(q)).includes(name)) end = i; });
+    const block = sibs.slice(start, end + 1);
     const items = chunks[name] ?? data.lists[name] ?? [];
+    const anchor = block[block.length - 1].nextSibling;
+    const parent = p.parentNode;
     if (!items.length) {
       const row = p.cloneNode(true);
       [...row.getElementsByTagNameNS(NS_A, 't')].forEach((t, i) => (t.textContent = i ? '' : 'Tidak ada data'));
-      p.parentNode.insertBefore(row, p);
+      parent.insertBefore(row, anchor);
     }
-    items.forEach((item) => {
-      const row = p.cloneNode(true);
-      fill(row, data.scalars, item, name);
-      p.parentNode.insertBefore(row, p);
+    items.forEach((item, idx) => {
+      block.forEach((q) => {
+        const row = q.cloneNode(true);
+        // penomoran otomatis (1., 2., …) dilanjutkan antar blok
+        if (block.length > 1) [...row.getElementsByTagNameNS(NS_A, 'buAutoNum')].forEach((bu) => bu.setAttribute('startAt', String((Number(bu.getAttribute('startAt')) || 1) + idx)));
+        if (listsIn(textOf(row)).length) fill(row, data.scalars, item, name);
+        parent.insertBefore(row, anchor);
+      });
     });
-    p.remove();
+    block.forEach((q) => q.remove());
   });
   // 3) penanda tunggal
   fill(doc.documentElement, data.scalars);
