@@ -289,3 +289,7 @@ textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, mono
 .libmap__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .libmap__row .input { width: 160px; }
 .libmap__row .mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+/* Hold project */
+.gantt__row.is-held .gantt__bar { background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(217, 119, 6, 0.35) 4px 8px); border-color: #d97706; }
+.gantt__row.is-held .gantt__label-text b { color: var(--muted); }
+.card--hold { border-left: 4px solid #d97706; }

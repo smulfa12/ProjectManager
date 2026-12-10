@@ -17,6 +17,7 @@ import * as mandays from '../../service/mandays.service.js';
 import * as auth from '../../service/auth.service.js';
 import { openActivityForm } from '../activity/activity-form.js';
 import { ganttChart, autoRange } from '../shared/gantt.js';
+import * as holdSvc from '../../service/hold.service.js';
 
 const TABS = [
   ['data', '📄 Data Project'],
@@ -298,6 +299,87 @@ function openMandaysForm(p, onSubmit) {
   });
 }
 
+/** Kartu status & riwayat hold project. */
+function holdCard(p) {
+  const list = holdSvc.holds(p);
+  if (!list.length) return '';
+  const cur = holdSvc.activeHold(p);
+  return `
+    <section class="card${cur ? ' card--hold' : ''}">
+      <div class="card__head"><h3>⏸ Hold timeline ${cur ? `<span class="badge tone-amber">sedang hold sejak ${dateLabel(cur.from)} · ${holdSvc.holdDays(cur.from)} hari kerja</span>` : ''}</h3></div>
+      ${cur ? '<p class="small muted">Selama hold, activity project ini tidak dihitung di workload member, tidak dianggap terlambat, dan tidak masuk saran Need Attention "Potensi delay". Klik <b>▶️ Lanjutkan</b> di atas untuk melanjutkan & menggeser timeline.</p>' : ''}
+      <div class="table-wrap"><table class="table table--compact">
+        <thead><tr><th>Mulai</th><th>Lanjut</th><th class="num">Hari kerja</th><th>Alasan</th><th>Timeline</th><th>Oleh</th></tr></thead>
+        <tbody>${list
+          .slice()
+          .reverse()
+          .map((h) => `<tr><td>${dateLabel(h.from)}</td><td>${h.to ? dateLabel(h.to) : '<span class="badge tone-amber">sedang hold</span>'}</td><td class="num">${h.to ? number(h.days) : number(holdSvc.holdDays(h.from))}</td><td class="small">${esc(h.reason || '-')}</td><td class="small">${h.to ? (h.shifted ? `digeser ${number(h.days)} hari kerja (${number(h.moved || 0)} step)` : 'tidak digeser') : '-'}</td><td class="small muted">${esc(h.byEmail || '')}</td></tr>`)
+          .join('')}</tbody>
+      </table></div>
+    </section>`;
+}
+
+/** Form hold project. */
+function openHoldForm(p, onDone) {
+  const modal = openModal({
+    title: `⏸ Hold project ${p.jiraNo || p.code}`,
+    body: `
+      <form class="form" data-form>
+        <div class="form-grid">
+          <label class="field span-2"><span>Mulai hold</span><input class="input" type="date" name="from" value="${today()}" required /></label>
+          <label class="field span-4"><span>Alasan</span><textarea class="input" name="reason" rows="2" placeholder="mis. Menunggu keputusan bisnis bank / prioritas dialihkan"></textarea></label>
+        </div>
+        <p class="small muted">Status project menjadi <b>Hold</b>. Selama hold, activity project tidak dihitung di workload, tidak dianggap terlambat, dan tidak masuk saran Need Attention "Potensi delay".</p>
+        <div class="form-actions"><button type="button" class="btn btn--ghost" data-cancel>Batal</button><button class="btn btn--primary" type="submit">⏸ Hold</button></div>
+      </form>`,
+  });
+  const form = modal.el.querySelector('[data-form]');
+  form.querySelector('[data-cancel]').onclick = modal.close;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (await attempt(() => holdSvc.hold(p.id, { from: form.from.value, reason: form.reason.value }).then(() => true), 'Project di-hold')) {
+      modal.close();
+      onDone();
+    }
+  });
+}
+
+/** Form lanjutkan project dari hold. */
+function openResumeForm(p, onDone) {
+  const h = holdSvc.activeHold(p);
+  const back = h.prevStatus && h.prevStatus !== holdSvc.HOLD_STATUS ? h.prevStatus : '';
+  const modal = openModal({
+    title: `▶️ Lanjutkan project ${p.jiraNo || p.code}`,
+    body: `
+      <form class="form" data-form>
+        <div class="form-grid">
+          <label class="field span-2"><span>Tanggal lanjut</span><input class="input" type="date" name="to" value="${today()}" min="${esc(h.from)}" required /></label>
+          <label class="field span-2"><span>Status setelah lanjut</span><select class="input" name="status">${options(master.statusNames().filter((s) => s !== holdSvc.HOLD_STATUS && !master.isClosed(s)), back)}</select></label>
+          <label class="field span-4 check"><input type="checkbox" name="shift" checked /> <span data-shift-label></span></label>
+        </div>
+        <p class="small muted">Hold sejak ${dateLabel(h.from)}${h.reason ? ` — ${esc(h.reason)}` : ''}. Step yang sudah selesai tidak berubah; step yang sedang berjalan hanya tanggal selesai rencananya yang digeser.</p>
+        <div class="form-actions"><button type="button" class="btn btn--ghost" data-cancel>Batal</button><button class="btn btn--primary" type="submit">▶️ Lanjutkan</button></div>
+      </form>`,
+  });
+  const form = modal.el.querySelector('[data-form]');
+  const label = () => {
+    const d = holdSvc.holdDays(h.from, form.to.value || today());
+    form.querySelector('[data-shift-label]').textContent = `Geser rencana step yang belum selesai & target project ${d} hari kerja (lama hold)`;
+  };
+  form.to.addEventListener('input', label);
+  label();
+  form.querySelector('[data-cancel]').onclick = modal.close;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await attempt(() => holdSvc.resume(p.id, { to: form.to.value, shift: form.shift.checked, status: form.status.value }));
+    if (res) {
+      toast(`Project dilanjutkan${res.days && form.shift.checked ? ` · timeline digeser ${res.days} hari kerja` : ''}`);
+      modal.close();
+      onDone();
+    }
+  });
+}
+
 function tabTimeline(el, p, redraw) {
   const acts = activities.ofProject(p.id);
   const done = acts.filter((a) => a.status === 'done').length;
@@ -307,6 +389,7 @@ function tabTimeline(el, p, redraw) {
       <div class="card__head"><h3>Milestone Project</h3></div>
       ${milestones(p)}
     </section>
+    ${holdCard(p)}
     ${sdlcCard(p)}
     <section class="card">
       <div class="card__head">
@@ -546,6 +629,7 @@ export default {
         back: '#/project',
         actions: `
           <select class="input input--sm status-select tone-${st.tone}" data-status>${options(master.statusNames(), p.status)}</select>
+          ${holdSvc.activeHold(p) ? '<button class="btn btn--ghost" data-resume title="Lanjutkan project & geser timeline">▶️ Lanjutkan</button>' : master.isClosed(p.status) ? '' : '<button class="btn btn--ghost" data-hold title="Tahan timeline project">⏸ Hold</button>'}
           <button class="btn btn--primary" data-edit>✏️ Edit</button>`,
       })}
       ${tabs(TABS, tab)}
@@ -569,6 +653,8 @@ export default {
     bindTabs(el, show);
     show(tab);
 
+    el.querySelector('[data-hold]')?.addEventListener('click', () => openHoldForm(projects.get(p.id), redraw));
+    el.querySelector('[data-resume]')?.addEventListener('click', () => openResumeForm(projects.get(p.id), redraw));
     el.querySelector('[data-edit]').addEventListener('click', () => openProjectForm({ id: p.id, onSaved: (saved) => (saved.id === p.id ? redraw() : null) }));
     el.querySelector('[data-status]').addEventListener('change', async (e) => {
       const ok = await attempt(() => projects.save(p.id, { ...projects.get(p.id), status: e.target.value }), `Status → ${e.target.value}`);
