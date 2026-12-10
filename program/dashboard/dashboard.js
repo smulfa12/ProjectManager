@@ -178,7 +178,7 @@ function render(el, state) {
             <li>
               ${members.avatar(r.member, 34)}
               <div class="grow">
-                <div class="row-between"><b>${esc(r.member.name)}</b><span class="badge tone-${utilTone(r.utilization)}" title="Jam rencana ${Math.round(r.plannedHours)} / kapasitas ${Math.round(r.capacity)} jam (2 minggu ke depan). Estimasi jam kosong = 8 jam/hari; step menunggu (UAT, BAST, Waiting, Approval) = 2 jam/hari; project hold tidak dihitung.">${pct(r.utilization)}</span></div>
+                <div class="row-between"><b>${esc(r.member.name)}</b><span class="badge tone-${utilTone(r.utilization)}" title="Jam rencana ${Math.round(r.plannedHours)} / kapasitas ${Math.round(r.capacity)} jam (2 minggu ke depan). Estimasi jam kosong = 8 jam/hari. Yang dihitung hanya step Requirement Gathering, Development & SIT (atur di Setting SDLC) + activity manual/maintenance/SLA; UAT, BAST, Approval, Waiting & project hold tidak dihitung.">${pct(r.utilization)}</span></div>
                 <div class="muted small">${esc(r.member.team || '-')} · ${r.projects} project · ${r.open} activity open${r.overdue ? ` · <span class="text-red">${r.overdue} terlambat</span>` : ''}${r.held ? ` · ⏸ ${r.held} hold` : ''}</div>
                 ${progressBar(Math.min(r.utilization, 100), utilTone(r.utilization))}
               </div>

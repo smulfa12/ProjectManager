@@ -84,6 +84,20 @@ export const stepsFor = (p) => {
   // PRL tanpa solusi sementara: step "Solusi Sementara" tidak dipakai
   return category(p) === 'PRL' && sla.noTempSolution(p) ? list.filter((s) => !isTempStep(s)) : list;
 };
+/**
+ * Step yang masuk %workload member. Bisa diatur per step di Setting SDLC (centang "Masuk workload");
+ * bila belum diatur: hanya Requirement Gathering, Development & SIT (step menunggu seperti
+ * Approval, UAT, Deployment, BAST tidak dihitung).
+ */
+export const WORKLOAD_RE = /requirement|develop|\bsit\b/i;
+export const countsWorkload = (s) => (typeof s?.workload === 'boolean' ? s.workload : WORKLOAD_RE.test(s?.name || ''));
+/** Activity step SDLC ini dihitung di %workload? */
+export function stepCountsWorkload(a) {
+  const name = stepName(a);
+  const p = store.get('projects', a.projectId);
+  const step = p ? stepsFor(p).find((x) => x.name.toLowerCase() === name.toLowerCase()) : null;
+  return step ? countsWorkload(step) : WORKLOAD_RE.test(name);
+}
 /** Step solusi sementara (workaround) pada SDLC PRL. */
 export const isTempStep = (s) => /sementara|workaround/i.test(s?.name || '');
 /** Nama semua step (umum + khusus client) berurutan — untuk mengurutkan pengelompokan per step. */
