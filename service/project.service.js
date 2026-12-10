@@ -82,7 +82,7 @@ export function calculate({ clientId, mandays, costType, entertainCost = 0, over
   const pct = Number(master.finance().overheadPct) || 0;
   const overhead = pct ? Math.round((priceTcv * pct) / 100) : Number(overheadCost) || 0;
   const entertain = Number(entertainCost) || 0;
-  return { priceTcv, revenue: priceTcv, entertainCost: entertain, overheadCost: overhead, grossProfit: priceTcv - cost - entertain - overhead, rate, cost, overheadPct: pct };
+  return { priceTcv, revenue: priceTcv, entertainCost: entertain, overheadCost: overhead, grossProfit: costType === 'Cost' ? priceTcv - cost - entertain - overhead : 0 /* Free Mandays / Waived: tidak dihitung rugi */, rate, cost, overheadPct: pct };
 }
 
 function clean(input) {
@@ -153,6 +153,8 @@ export async function save(id, input, note = '') {
   if (!data.type) throw new Error('Tipe wajib dipilih');
   // PRL (dan tipe tanpa biaya lain): tidak ada biaya — Cost/FreeMandays, mandays, TCV, revenue, GP & BAST kosong
   if (master.isNoCost(data.type)) Object.assign(data, { costType: '', mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, bast: '', bastDate: '' });
+  // Free Mandays / Waived: Gross Profit tidak dihitung (tidak minus)
+  if (data.costType && data.costType !== 'Cost') data.grossProfit = 0;
   applySla(data, id ? get(id) : null);
 
   if (!id) {

@@ -30,7 +30,7 @@ export async function loadDemo() {
     });
   const calc = (md, rate, free) => {
     const tcv = free ? 0 : md * rate;
-    return { mandays: md, priceTcv: tcv, revenue: tcv, grossProfit: tcv - md * 1500000, costType: free ? 'Free Mandays' : 'Cost' };
+    return { mandays: md, priceTcv: tcv, revenue: tcv, grossProfit: free ? 0 : tcv - md * 1500000, costType: free ? 'Free Mandays' : 'Cost' };
   };
   const projects = [
     P('p1', { code: 'PRJ-0001', systemId: 'SYS-1001', title: 'Penambahan fitur transfer BI-FAST', type: 'Change Request', clientId: 'c1', jiraNo: 'BV-4994', module: 'Mobile Banking', crNo: 'CR/BNU/2026/014', date: d(-40), startDate: d(-35), target: d(10), status: 'On Progress', picBank: 'Ibu Ratna', picMlpt: 'Andi Pratama', ...calc(20, 4500000), members: [{ memberId: 'm1', role: 'Lead Dev', mandays: 10 }, { memberId: 'm2', role: 'Developer', mandays: 6 }, { memberId: 'm3', role: 'QA', mandays: 4 }] }),
