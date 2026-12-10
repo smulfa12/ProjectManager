@@ -62,7 +62,17 @@ export const get = (id) => store.get('activities', id);
 export const ofProject = (projectId) => list().filter((a) => a.projectId === projectId);
 
 // backlog belum masuk antrian kerja → tidak dihitung terlambat / target hari ini
-const isOverdueRaw = (a, t) => master.isActiveWork(a) && a.planEnd && a.planEnd < t;
+/** Project sedang di-hold (ada catatan hold yang belum dilanjutkan). */
+export const isHeld = (p) => Array.isArray(p?.holds) && p.holds.some((h) => h && !h.to);
+/** Activity milik project yang sedang di-hold → tidak dihitung beban & tidak dianggap terlambat. */
+export const onHold = (a) => Boolean(a?.projectId) && isHeld(store.get('projects', a.projectId));
+
+/** Step yang sifatnya menunggu pihak lain (UAT, BAST, Waiting/Approval): bobot beban lebih kecil. */
+export const WAIT_RE = /\b(uat|bast|waiting|wait|menunggu|approval)\b/i;
+export const WAIT_WEIGHT = 0.25; // 25% dari 8 jam/hari = 2 jam/hari bila Estimasi jam kosong
+export const isWaiting = (a) => WAIT_RE.test(a?.title || '');
+
+const isOverdueRaw = (a, t) => master.isActiveWork(a) && a.planEnd && a.planEnd < t && !onHold(a);
 export const isOverdue = (a) => isOverdueRaw(a, today());
 
 /** Activity yang menjadi target pada tanggal tertentu (rencana berjalan & belum selesai). */
@@ -140,13 +150,14 @@ export const remove = (id) => store.remove('activities', id);
 /** Ringkasan beban per member untuk rentang tanggal. */
 export function memberLoad(memberId, { from, to }) {
   const rows = list().filter((a) => a.memberId === memberId);
-  const active = rows.filter((a) => a.status !== 'done' && a.planStart && a.planEnd && a.planStart <= to && a.planEnd >= from);
+  const active = rows.filter((a) => a.status !== 'done' && a.planStart && a.planEnd && a.planStart <= to && a.planEnd >= from && !onHold(a));
   const capacityDays = workDays(from, to);
   // jam rencana dibagi rata ke hari kerja activity; hitung porsi yang jatuh di rentang ini
   const plannedHours = active.reduce((s, a) => {
     const total = workDays(a.planStart, a.planEnd) || 1;
     const overlap = workDays(a.planStart > from ? a.planStart : from, a.planEnd < to ? a.planEnd : to);
-    const hours = Number(a.planHours) || total * 8;
+    // Estimasi jam diisi → dipakai apa adanya; kosong → 8 jam/hari (step menunggu: 25%)
+    const hours = Number(a.planHours) || total * 8 * (isWaiting(a) ? WAIT_WEIGHT : 1);
     return s + (hours * overlap) / total;
   }, 0);
   return {
@@ -155,6 +166,7 @@ export function memberLoad(memberId, { from, to }) {
     open: rows.filter((a) => a.status !== 'done').length,
     done: rows.filter((a) => a.status === 'done').length,
     overdue: rows.filter((a) => isOverdue(a)).length,
+    held: rows.filter((a) => a.status !== 'done' && onHold(a)).length,
     plannedHours,
     capacityDays,
   };

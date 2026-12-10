@@ -9,6 +9,7 @@ import * as projects from './project.service.js';
 import * as master from './master.service.js';
 import * as sla from './sla.service.js';
 import * as sdlc from './sdlc.service.js';
+import * as activities from './activity.service.js';
 import { today, inRange, diffDays } from './format.service.js';
 
 export const PRIORITIES = [
@@ -112,14 +113,17 @@ export function detect(p) {
     if (d > NO_RESPONSE_DAYS) add('noresp', `Status ${p.status}, tanpa update ${d} hari (sejak ${since})`);
   }
   // 2. potensi delay / blocker
-  if (p.target && p.target < t) add('delay', `Lewat target ${diffDays(p.target, t)} hari (${p.target})`);
-  if (sla.applies(p) && p.slaTempDue) {
-    const st = sla.status(p);
-    if (st.temp.key === 'overdue') add('delay', 'SLA solusi sementara lewat');
-    if (st.perm.key === 'overdue') add('delay', 'SLA solusi permanen lewat');
+  // (project yang sedang di-hold tidak dianggap delay)
+  if (!activities.isHeld(p)) {
+    if (p.target && p.target < t) add('delay', `Lewat target ${diffDays(p.target, t)} hari (${p.target})`);
+    if (sla.applies(p) && p.slaTempDue) {
+      const st = sla.status(p);
+      if (st.temp.key === 'overdue') add('delay', 'SLA solusi sementara lewat');
+      if (st.perm.key === 'overdue') add('delay', 'SLA solusi permanen lewat');
+    }
+    const blk = [['Status', p.status], ['Remark', p.remark], ['Outstanding', p.outstanding], ['Update terakhir', lastNote(p)]].find(([, v]) => BLOCKER_RE.test(v || ''));
+    if (blk) add('delay', `${blk[0]}: "${String(blk[1]).slice(0, 120)}"`);
   }
-  const blk = [['Status', p.status], ['Remark', p.remark], ['Outstanding', p.outstanding], ['Update terakhir', lastNote(p)]].find(([, v]) => BLOCKER_RE.test(v || ''));
-  if (blk) add('delay', `${blk[0]}: "${String(blk[1]).slice(0, 120)}"`);
   // 3. request baru & strategis
   const hay = [p.title, p.type, p.module, p.outstanding, p.remark, p.notes, p.crNo].join(' ');
   const m = hay.match(STRATEGIC_RE);

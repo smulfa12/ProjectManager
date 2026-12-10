@@ -27,7 +27,7 @@ export const TABLES = {
       'id', 'code', 'systemId', 'title', 'type', 'clientId', 'jiraNo', 'module', 'crNo', 'outstanding', 'date',
       'costType', 'mandays', 'priceTcv', 'revenue', 'entertainCost', 'overheadCost', 'grossProfit', 'bast', 'bastDate', 'picBank', 'picMlpt',
       'startDate', 'target', 'endDate', 'status', 'remark', 'notes', 'members', 'createdBy',
-      'priority', 'reportedAt', 'slaTempDue', 'slaPermDue', 'tempDoneAt', 'permDoneAt', 'tempSolution', 'mandaysDetail', 'createdAt', 'updatedAt',
+      'priority', 'reportedAt', 'slaTempDue', 'slaPermDue', 'tempDoneAt', 'permDoneAt', 'tempSolution', 'mandaysDetail', 'holds', 'createdAt', 'updatedAt',
     ],
   },
   history: {
@@ -75,7 +75,7 @@ export const isConfigured = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 const snake = (s) => s.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 
 /** Nilai pengganti NULL untuk kolom non-teks. */
-const EMPTY = { clientIds: [], members: [], changes: [], reminder: true, active: true, mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, freeMandays: 0, pricePerMandays: 0, maintenancePrice: 0, maintenanceTcv: 0, sla: {}, picList: [], periods: [], mandaysDetail: {}, summary: {}, details: [], progress: 0, planHours: 0, dailyHours: 8 };
+const EMPTY = { clientIds: [], members: [], changes: [], reminder: true, active: true, mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, freeMandays: 0, pricePerMandays: 0, maintenancePrice: 0, maintenanceTcv: 0, sla: {}, picList: [], periods: [], mandaysDetail: {}, holds: [], summary: {}, details: [], progress: 0, planHours: 0, dailyHours: 8 };
 
 /**
  * Buang karakter NUL (\u0000) & kontrol lain — PostgreSQL menolaknya ("unsupported Unicode escape
@@ -89,11 +89,15 @@ export function cleanValue(v) {
   return v;
 }
 
+/** Kolom opsional (migrasi baru) yang belum ada di database → tidak dikirim. */
+const OPTIONAL_COLUMNS = { projects: ['holds'] };
+export const missingColumns = new Set();
+
 export function toRow(key, obj) {
   const out = {};
   const skip = obj._lite ? TABLES[key].heavy || [] : []; // kolom berat yang belum dimuat → jangan ditimpa
   TABLES[key].columns.forEach((c) => {
-    if (c in obj && !skip.includes(c)) out[snake(c)] = obj[c] === '' ? null : cleanValue(obj[c]);
+    if (c in obj && !skip.includes(c) && !missingColumns.has(`${key}.${c}`)) out[snake(c)] = obj[c] === '' ? null : cleanValue(obj[c]);
   });
   return out;
 }
@@ -231,7 +235,21 @@ export async function upsertRows(key, rows) {
   for (let i = 0; i < rows.length; i += 500) parts.push(rows.slice(i, i + 500));
   // beberapa batch paralel (ribuan baris, mis. rekon object)
   for (let i = 0; i < parts.length; i += 4)
-    await Promise.all(parts.slice(i, i + 4).map(async (part) => must(await c.from(TABLES[key].table).upsert(part.map((r) => toRow(key, r))))));
+    await Promise.all(parts.slice(i, i + 4).map((part) => upsertPart(c, key, part)));
+}
+
+/** Upsert satu batch; bila kolom opsional belum ada (migrasi belum dijalankan) → ulangi tanpa kolom itu. */
+async function upsertPart(c, key, part) {
+  for (;;) {
+    const res = await c.from(TABLES[key].table).upsert(part.map((r) => toRow(key, r)));
+    const col = res.error && /'(\w+)' column/.exec(res.error.message || '')?.[1];
+    const camel = col && (OPTIONAL_COLUMNS[key] || []).find((x) => snake(x) === col);
+    if (camel && !missingColumns.has(`${key}.${camel}`)) {
+      missingColumns.add(`${key}.${camel}`);
+      continue;
+    }
+    return must(res);
+  }
 }
 
 export const upsertRow = (key, row) => upsertRows(key, [row]);

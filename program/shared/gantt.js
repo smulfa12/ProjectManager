@@ -7,6 +7,7 @@
  * ganttChart(el, { groups:[{label, sub, icon, items:[activity]}], from, to, zoom, onOpen(id), label(a) })
  */
 import * as master from '../../service/master.service.js';
+import { onHold } from '../../service/activity.service.js';
 import { esc } from '../../service/ui.service.js';
 import { today, addDays, diffDays, parseDate, dateLabel, monthShort } from '../../service/format.service.js';
 
@@ -71,15 +72,16 @@ export function ganttChart(el, { groups, from, to, zoom = 'day', onOpen, label }
   const rowHtml = (a) => {
     const st = master.activityStatus(a.status);
     const actualEnd = a.actualEnd || (a.actualStart ? t : '');
-    const late = a.planEnd && ((a.actualEnd && a.actualEnd > a.planEnd) || (!a.actualEnd && a.status !== 'done' && t > a.planEnd));
+    const held = a.status !== 'done' && onHold(a);
+    const late = !held && a.planEnd && ((a.actualEnd && a.actualEnd > a.planEnd) || (!a.actualEnd && a.status !== 'done' && t > a.planEnd));
     const planTitle = `Target: ${dateLabel(a.planStart)} – ${dateLabel(a.planEnd)}`;
     const actTitle = `Realtime: ${dateLabel(a.actualStart)} – ${a.actualEnd ? dateLabel(a.actualEnd) : 'sekarang'} · ${a.progress || 0}%`;
     return `
-      <div class="gantt__row" data-open="${esc(a.id)}">
+      <div class="gantt__row${held ? ' is-held' : ''}" data-open="${esc(a.id)}"${held ? ' title="Project sedang di-hold"' : ''}>
         <div class="gantt__label">
           <span class="dot tone-${st.tone}"></span>
           <div class="gantt__label-text"><b>${esc(a.title)}</b>${(() => { const t = label ? label(a) : ''; return `<small title="${t}">${t}</small>`; })()}</div>
-          <span class="gantt__pct">${a.progress || 0}%</span>
+          <span class="gantt__pct">${held ? '⏸ ' : ''}${a.progress || 0}%</span>
         </div>
         <div class="gantt__track" style="width:${width}px">
           ${shade}
