@@ -20,7 +20,8 @@ const VIEW_KEY = 'pm.activity.view';
 
 const projectLabel = (a) => {
   const p = projects.get(a.projectId);
-  if (p) return `${p.code} · ${clients.nameOf(p.clientId)}`;
+  // ID Client - No Jira - Nama project (Uniq ID bila Jira kosong)
+  if (p) return [clients.get(p.clientId)?.code || clients.nameOf(p.clientId), p.jiraNo || p.code, p.title].filter(Boolean).join(' - ');
   return activities.isMaintenance(a) ? `🛠 ${activities.scopeCode(a)}` : 'Internal';
 };
 
@@ -35,7 +36,7 @@ function filtered(f) {
       const p = projects.get(a.projectId);
       if (!p || sdlc.category(p) !== f.cat) return false;
     }
-    if (f.q && !`${a.title} ${a.description} ${projectLabel(a)}`.toLowerCase().includes(f.q.toLowerCase())) return false;
+    if (f.q && !`${a.title} ${a.description} ${projectLabel(a)} ${projects.get(a.projectId)?.code || ''} ${clients.nameOf(projects.get(a.projectId)?.clientId)}`.toLowerCase().includes(f.q.toLowerCase())) return false;
     if (f.scope === 'open' && a.status === 'done') return false;
     if (f.scope === 'today' && !activities.isTargetOn(a, t)) return false;
     if (f.scope === 'overdue' && !activities.isOverdue(a)) return false;
