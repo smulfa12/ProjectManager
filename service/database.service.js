@@ -98,9 +98,11 @@ export function toRow(key, obj) {
   return out;
 }
 
-export function fromRow(key, row) {
+export function fromRow(key, row, { partial = false } = {}) {
   const out = {};
   TABLES[key].columns.forEach((c) => {
+    // partial (realtime): kolom yang tidak dikirim (mis. jsonb besar yang tidak berubah) dilewati
+    if (partial && !(snake(c) in row)) return;
     const v = row[snake(c)];
     out[c] = v == null ? (c in EMPTY ? EMPTY[c] : '') : v;
   });
@@ -287,7 +289,7 @@ export async function subscribe(handler) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, (p) => {
       const key = tableToKey[table];
       if (p.eventType === 'DELETE') handler({ key, deleted: true, row: { id: p.old.id } });
-      else handler({ key, deleted: false, row: fromRow(key, p.new) });
+      else handler({ key, deleted: false, row: fromRow(key, p.new), patch: fromRow(key, p.new, { partial: true }) });
     });
   });
   channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: 'pm_settings' }, (p) => {
