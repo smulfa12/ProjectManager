@@ -299,3 +299,6 @@ textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, mono
 tr.is-muted td { color: var(--muted); }
 tr.is-muted td b { font-weight: 500; }
 .wl-alloc { width: 72px; }
+/* Export timeline gambar */
+.tl-preview { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 60vh; overflow: auto; background: #fff; }
+.tl-preview img { display: block; max-width: 100%; height: auto; }
