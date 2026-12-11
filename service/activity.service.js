@@ -106,6 +106,7 @@ function clean(input) {
     actualStart: fixYear(input.actualStart),
     actualEnd: fixYear(input.actualEnd),
     planHours: Number(input.planHours) || 0,
+    allocHours: Math.max(0, Number(input.allocHours) || 0),
     progress,
     status: ['backlog', 'todo', 'progress', 'review', 'done'].includes(input.status) ? input.status : 'backlog',
     priority: ['low', 'medium', 'high'].includes(input.priority) ? input.priority : 'medium',
@@ -151,19 +152,52 @@ export async function move(id, status) {
 
 export const remove = (id) => store.remove('activities', id);
 
-/** Ringkasan beban per member untuk rentang tanggal. */
+/** Jenis activity untuk alokasi default workload. */
+export function workloadKind(a) {
+  if (String(a.id || '').startsWith('sla-')) return 'sla';
+  if (sdlc.isStepActivity(a)) return 'step';
+  if (a.projectId) return 'project';
+  return a.clientId ? 'maintenance' : 'internal';
+}
+
+/** Estimasi jam diisi manual? (nilai = hari kerja × 8 adalah isian otomatis versi lama → dianggap kosong) */
+const manualPlanHours = (a, total) => Number(a.planHours) > 0 && Math.round(Number(a.planHours)) !== total * 8;
+
+/**
+ * Hitungan workload satu activity dalam rentang: jam/hari, jam di rentang, dihitung atau tidak & alasannya.
+ * Urutan: Alokasi (jam/hari) → Estimasi jam manual (dibagi rata ke hari kerja) → default per jenis (Setting).
+ */
+export function workloadOf(a, { from, to }) {
+  const total = workDays(a.planStart, a.planEnd) || 1;
+  const overlap = workDays(a.planStart > from ? a.planStart : from, a.planEnd < to ? a.planEnd : to);
+  const kind = workloadKind(a);
+  let perDay;
+  let source;
+  if (Number(a.allocHours) > 0) {
+    perDay = Number(a.allocHours);
+    source = 'Alokasi';
+  } else if (manualPlanHours(a, total)) {
+    perDay = Number(a.planHours) / total;
+    source = `Estimasi ${Number(a.planHours)} jam`;
+  } else {
+    perDay = Number(master.workloadDefaults()[kind]) || 0;
+    source = 'Default';
+  }
+  let reason = '';
+  if (onHold(a)) reason = 'Project sedang hold';
+  else if (kind === 'step' && !sdlc.stepCountsWorkload(a)) reason = `Step "${sdlc.stepName(a)}" tidak masuk workload (Setting SDLC)`;
+  else if (kind !== 'step' && isWaiting(a)) reason = 'Judul UAT / BAST / Waiting / Approval';
+  return { activity: a, kind, perDay, source, overlap, hours: reason ? 0 : perDay * overlap, counted: !reason, reason };
+}
+
+/** Ringkasan beban per member untuk rentang tanggal (items = rincian per activity). */
 export function memberLoad(memberId, { from, to }) {
   const rows = list().filter((a) => a.memberId === memberId);
-  const active = rows.filter((a) => a.status !== 'done' && a.planStart && a.planEnd && a.planStart <= to && a.planEnd >= from && !onHold(a) && countsWorkload(a));
+  const inRange = rows.filter((a) => a.status !== 'done' && a.planStart && a.planEnd && a.planStart <= to && a.planEnd >= from);
+  const items = inRange.map((a) => workloadOf(a, { from, to })).sort((x, y) => y.hours - x.hours);
+  const active = items.filter((x) => x.counted).map((x) => x.activity);
   const capacityDays = workDays(from, to);
-  // jam rencana dibagi rata ke hari kerja activity; hitung porsi yang jatuh di rentang ini
-  const plannedHours = active.reduce((s, a) => {
-    const total = workDays(a.planStart, a.planEnd) || 1;
-    const overlap = workDays(a.planStart > from ? a.planStart : from, a.planEnd < to ? a.planEnd : to);
-    // Estimasi jam diisi → dipakai apa adanya; kosong → 8 jam/hari
-    const hours = Number(a.planHours) || total * 8;
-    return s + (hours * overlap) / total;
-  }, 0);
+  const plannedHours = items.reduce((s, x) => s + x.hours, 0);
   return {
     total: rows.length,
     active: active.length,
@@ -173,5 +207,15 @@ export function memberLoad(memberId, { from, to }) {
     held: rows.filter((a) => a.status !== 'done' && onHold(a)).length,
     plannedHours,
     capacityDays,
+    items,
   };
+}
+
+/** Ubah alokasi jam/hari satu activity (dari rincian workload). */
+export async function setAlloc(id, hours) {
+  const v = Math.max(0, Math.min(24, Number(hours) || 0));
+  await store.update('activities', id, { allocHours: v });
+  if (store.mode() === 'cloud' && (await import('./database.service.js')).missingColumns.has('activities.allocHours')) {
+    throw new Error('Database perlu diperbarui: jalankan service/database/022_activity_alloc.sql di Supabase (SQL Editor)');
+  }
 }

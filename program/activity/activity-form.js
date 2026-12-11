@@ -49,8 +49,10 @@ export function openActivityForm({ id = '', preset = {}, onSaved } = {}) {
           <div class="form-grid">
             <label class="field"><span>Mulai</span><input class="input" type="date" name="planStart" value="${esc(a.planStart || '')}" /></label>
             <label class="field"><span>Selesai</span><input class="input" type="date" name="planEnd" value="${esc(a.planEnd || '')}" /></label>
-            <label class="field"><span>Estimasi jam</span><input class="input num" type="number" min="0" step="0.5" name="planHours" value="${esc(a.planHours || '')}" placeholder="auto: hari kerja × 8" /></label>
-            <div class="field"><span>&nbsp;</span><p class="muted small" data-days></p></div>
+            <label class="field"><span>Alokasi (jam/hari)</span><input class="input num" type="number" min="0" max="24" step="0.5" name="allocHours" value="${esc(Number(a.allocHours) || '')}" placeholder="default" />
+              <span class="chips chips--xs">${[1, 2, 4, 8].map((h) => `<button type="button" class="chip" data-alloc="${h}">${h === 4 ? '½ hari (4 jam)' : h === 8 ? 'Full (8 jam)' : h + ' jam'}</button>`).join('')}</span></label>
+            <label class="field"><span>Estimasi jam total <small class="muted">(opsional)</small></span><input class="input num" type="number" min="0" step="0.5" name="planHours" value="${esc(Number(a.planHours) && Math.round(Number(a.planHours)) !== workDays(a.planStart, a.planEnd) * 8 ? a.planHours : '')}" placeholder="kosong = pakai alokasi" /></label>
+            <div class="field span-4"><p class="muted small" data-days></p></div>
           </div>
         </fieldset>
         <fieldset>
@@ -79,15 +81,31 @@ export function openActivityForm({ id = '', preset = {}, onSaved } = {}) {
   const daysEl = form.querySelector('[data-days]');
   const showDays = () => {
     const n = workDays(form.planStart.value, form.planEnd.value);
-    daysEl.textContent = n ? `${n} hari kerja` : '';
+    const alloc = Number(form.allocHours.value) || 0;
+    const est = Number(form.planHours.value) || 0;
+    const scope = String(form.projectId.value || '');
+    const kind = id && String(id).startsWith('sla-') ? 'sla' : id && String(id).startsWith('sdlc-') ? 'step' : scope.startsWith(activities.MNT) ? 'maintenance' : scope ? 'project' : 'internal';
+    const def = Number(master.workloadDefaults()[kind]) || 0;
+    const perDay = alloc || (est && n ? est / n : def);
+    const how = alloc ? 'alokasi' : est ? `estimasi ${est} jam ÷ ${n} hari` : `default ${master.WORKLOAD_KINDS.find((k) => k.key === kind)?.label || kind} (Setting)`;
+    daysEl.textContent = n ? `${n} hari kerja · dihitung di workload ±${Math.round(perDay * 10) / 10} jam/hari (${how})` : '';
   };
+  form.querySelectorAll('[data-alloc]').forEach((b) => b.addEventListener('click', () => {
+    form.allocHours.value = b.dataset.alloc;
+    showDays();
+  }));
+  form.allocHours.addEventListener('input', showDays);
+  form.planHours.addEventListener('input', showDays);
   showDays();
   form.planStart.addEventListener('change', () => {
     if (form.planEnd.value && form.planEnd.value < form.planStart.value) form.planEnd.value = form.planStart.value;
     showDays();
   });
   form.planEnd.addEventListener('change', showDays);
-  form.projectId.addEventListener('change', () => (form.memberId.innerHTML = memberOpts(form.projectId.value)));
+  form.projectId.addEventListener('change', () => {
+    form.memberId.innerHTML = memberOpts(form.projectId.value);
+    showDays();
+  });
   form.progress.addEventListener('input', () => (form.querySelector('[data-pct]').textContent = form.progress.value + '%'));
   form.status.addEventListener('change', () => {
     if (form.status.value === 'done') {
@@ -122,7 +140,6 @@ export function openActivityForm({ id = '', preset = {}, onSaved } = {}) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = formData(form);
-    if (!Number(v.planHours) && v.planStart && v.planEnd) v.planHours = workDays(v.planStart, v.planEnd) * 8;
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
     try {

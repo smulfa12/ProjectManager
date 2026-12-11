@@ -18,6 +18,7 @@ import * as auth from '../../service/auth.service.js';
 import { openActivityForm } from '../activity/activity-form.js';
 import { ganttChart, autoRange } from '../shared/gantt.js';
 import * as holdSvc from '../../service/hold.service.js';
+import { timelineImage } from '../shared/timeline-image.js';
 
 const TABS = [
   ['data', '📄 Data Project'],
@@ -380,6 +381,80 @@ function openResumeForm(p, onDone) {
   });
 }
 
+/** Urutan step/activity untuk export: step SDLC sesuai urutan, lalu activity lain menurut tanggal rencana. */
+function orderedActivities(p) {
+  const steps = sdlc.stepActivities(p.id);
+  const ids = new Set(steps.map((a) => a.id));
+  const others = activities
+    .ofProject(p.id)
+    .filter((a) => !ids.has(a.id))
+    .sort((a, b) => (a.planStart || '').localeCompare(b.planStart || '') || (a.title || '').localeCompare(b.title || ''));
+  return [...steps, ...others];
+}
+
+/** Export timeline (dari step … sampai step …) sebagai gambar PNG. */
+function openTimelineExport(p) {
+  const list = orderedActivities(p);
+  const name = (a) => sdlc.stepName(a) || a.title;
+  const opts = list.map((a, i) => `<option value="${i}">${esc(`${i + 1}. ${name(a)}`)}</option>`).join('');
+  const modal = openModal({
+    title: '📷 Export timeline sebagai gambar',
+    wide: true,
+    body: `
+      <div class="form">
+        <div class="form-grid">
+          <label class="field span-2"><span>Dari step</span><select class="input" data-from>${opts}</select></label>
+          <label class="field span-2"><span>Sampai step</span><select class="input" data-to>${opts}</select></label>
+        </div>
+        <div class="tl-preview" data-preview><p class="muted small">Menyiapkan gambar…</p></div>
+        <div class="form-actions"><span class="muted small mr-auto" data-info></span><button type="button" class="btn btn--ghost" data-cancel>Tutup</button><button type="button" class="btn btn--primary" data-dl>⬇️ Unduh PNG</button></div>
+      </div>`,
+  });
+  const fromSel = modal.el.querySelector('[data-from]');
+  const toSel = modal.el.querySelector('[data-to]');
+  toSel.value = String(list.length - 1);
+  let blob = null;
+  let url = '';
+  const pick = () => {
+    const a = Number(fromSel.value);
+    const b = Number(toSel.value);
+    return list.slice(Math.min(a, b), Math.max(a, b) + 1);
+  };
+  const build = async () => {
+    const rows = pick().map((a) => {
+      const st = master.activityStatus(a.status);
+      const m = members.get(a.memberId);
+      const late = a.planEnd && ((a.actualEnd && a.actualEnd > a.planEnd) || (!a.actualEnd && a.status !== 'done' && today() > a.planEnd));
+      return { label: name(a), sub: m?.name || 'Belum di-assign', planStart: a.planStart, planEnd: a.planEnd, actualStart: a.actualStart, actualEnd: a.actualEnd, progress: a.progress, status: st.label, tone: late ? 'red' : st.tone };
+    });
+    const first = name(pick()[0]);
+    const last = name(pick()[pick().length - 1]);
+    blob = await timelineImage({
+      title: `${p.jiraNo || p.code}${p.title ? ' — ' + p.title : ''}`,
+      subtitle: `${clients.nameOf(p.clientId)} · ${p.type || '-'} · Status ${p.status || '-'} · Timeline: ${first}${last !== first ? ' s/d ' + last : ''} (${rows.length} step)`,
+      rows,
+    });
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(blob);
+    modal.el.querySelector('[data-preview]').innerHTML = `<img src="${url}" alt="Preview timeline" />`;
+    modal.el.querySelector('[data-info]').textContent = `${rows.length} step · ${first}${last !== first ? ' → ' + last : ''}`;
+  };
+  fromSel.addEventListener('change', build);
+  toSel.addEventListener('change', build);
+  modal.el.querySelector('[data-cancel]').onclick = modal.close;
+  modal.el.querySelector('[data-dl]').onclick = () => {
+    if (!blob) return;
+    const slug = (s) => String(s || '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Timeline-${slug(p.jiraNo || p.code)}-${slug(name(pick()[0]))}-sd-${slug(name(pick()[pick().length - 1]))}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+  build();
+}
+
 function tabTimeline(el, p, redraw) {
   const acts = activities.ofProject(p.id);
   const done = acts.filter((a) => a.status === 'done').length;
@@ -397,6 +472,7 @@ function tabTimeline(el, p, redraw) {
         <div class="row gap-sm">
           <div class="util" style="width:180px">${progressBar(avg, avg === 100 ? 'green' : 'blue')}<span>${avg}%</span></div>
           <select class="input input--sm" data-zoom>${options([{ k: 'day', l: 'Harian' }, { k: 'week', l: 'Mingguan' }, { k: 'month', l: 'Bulanan' }], 'day', { valueKey: 'k', labelKey: 'l' })}</select>
+          ${acts.length ? '<button class="btn btn--ghost btn--sm" data-export-img title="Export timeline step tertentu sebagai gambar PNG">📷 Export gambar</button>' : ''}
           <button class="btn btn--primary btn--sm" data-add>+ Activity</button>
         </div>
       </div>
@@ -449,6 +525,7 @@ function tabTimeline(el, p, redraw) {
     })
   );
   el.querySelectorAll('[data-open-step]').forEach((li) => li.addEventListener('click', () => openActivityForm({ id: li.dataset.openStep, onSaved: redraw })));
+  el.querySelector('[data-export-img]')?.addEventListener('click', () => openTimelineExport(projects.get(p.id)));
   el.querySelector('[data-add]').addEventListener('click', () => openActivityForm({ preset: { projectId: p.id, planStart: p.startDate && p.startDate > today() ? p.startDate : today() }, onSaved: redraw }));
 }
 

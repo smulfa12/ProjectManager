@@ -28,6 +28,8 @@ export const DEFAULTS = {
   'pm.finance': { costPerMandays: 1500000, codePrefix: 'PRJ' },
   'pm.links': { jiraUrl: 'https://bvhelpdesk.atlassian.net/servicedesk/customer/portal/2/' },
   'pm.reminder': { enabled: true, time: '07:30', cc: '', appUrl: '' },
+  // alokasi default (jam/hari) activity tanpa Alokasi / Estimasi jam, per jenis — untuk %workload
+  'pm.workload': { step: 8, project: 8, maintenance: 2, internal: 2, sla: 8 },
 };
 
 export const get = (key) => store.setting(key, DEFAULTS[key]);
@@ -51,6 +53,14 @@ export const canSetTarget = (status) => targetStatuses().some((s) => s.toLowerCa
 export const isNoCost = (type) => Boolean(type) && noCostTypes().some((t) => t.toLowerCase() === String(type).toLowerCase());
 export const finance = () => ({ ...DEFAULTS['pm.finance'], ...get('pm.finance') });
 export const links = () => ({ ...DEFAULTS['pm.links'], ...get('pm.links') });
+export const workloadDefaults = () => ({ ...DEFAULTS['pm.workload'], ...get('pm.workload') });
+export const WORKLOAD_KINDS = [
+  { key: 'step', label: 'Step SDLC (yang masuk workload)' },
+  { key: 'project', label: 'Activity project (manual)' },
+  { key: 'maintenance', label: 'Maintenance bank' },
+  { key: 'internal', label: 'Internal' },
+  { key: 'sla', label: 'Activity SLA PRL' },
+];
 export const reminder = () => ({ ...DEFAULTS['pm.reminder'], ...get('pm.reminder') });
 
 export const statusOf = (name) => statuses().find((s) => s.name === name) || { name: name || '-', tone: 'gray', closed: false };

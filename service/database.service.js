@@ -36,7 +36,7 @@ export const TABLES = {
   },
   activities: {
     table: 'pm_activities',
-    columns: ['id', 'projectId', 'clientId', 'memberId', 'title', 'description', 'planStart', 'planEnd', 'actualStart', 'actualEnd', 'planHours', 'progress', 'status', 'priority', 'createdAt', 'updatedAt'],
+    columns: ['id', 'projectId', 'clientId', 'memberId', 'title', 'description', 'planStart', 'planEnd', 'actualStart', 'actualEnd', 'planHours', 'allocHours', 'progress', 'status', 'priority', 'createdAt', 'updatedAt'],
   },
   attention: {
     table: 'pm_attention',
@@ -75,7 +75,7 @@ export const isConfigured = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 const snake = (s) => s.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 
 /** Nilai pengganti NULL untuk kolom non-teks. */
-const EMPTY = { clientIds: [], members: [], changes: [], reminder: true, active: true, mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, freeMandays: 0, pricePerMandays: 0, maintenancePrice: 0, maintenanceTcv: 0, sla: {}, picList: [], periods: [], mandaysDetail: {}, holds: [], summary: {}, details: [], progress: 0, planHours: 0, dailyHours: 8 };
+const EMPTY = { clientIds: [], members: [], changes: [], reminder: true, active: true, mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, freeMandays: 0, pricePerMandays: 0, maintenancePrice: 0, maintenanceTcv: 0, sla: {}, picList: [], periods: [], mandaysDetail: {}, holds: [], summary: {}, details: [], progress: 0, planHours: 0, allocHours: 0, dailyHours: 8 };
 
 /**
  * Buang karakter NUL (\u0000) & kontrol lain — PostgreSQL menolaknya ("unsupported Unicode escape
@@ -90,7 +90,7 @@ export function cleanValue(v) {
 }
 
 /** Kolom opsional (migrasi baru) yang belum ada di database → tidak dikirim. */
-const OPTIONAL_COLUMNS = { projects: ['holds'] };
+const OPTIONAL_COLUMNS = { projects: ['holds'], activities: ['allocHours'] };
 export const missingColumns = new Set();
 
 export function toRow(key, obj) {

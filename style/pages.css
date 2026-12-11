@@ -293,3 +293,12 @@ textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, mono
 .gantt__row.is-held .gantt__bar { background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(217, 119, 6, 0.35) 4px 8px); border-color: #d97706; }
 .gantt__row.is-held .gantt__label-text b { color: var(--muted); }
 .card--hold { border-left: 4px solid #d97706; }
+/* Rincian workload */
+.badge--btn { border: 0; cursor: pointer; font: inherit; font-size: 12px; }
+.badge--btn:hover { filter: brightness(0.95); text-decoration: underline; }
+tr.is-muted td { color: var(--muted); }
+tr.is-muted td b { font-weight: 500; }
+.wl-alloc { width: 72px; }
+/* Export timeline gambar */
+.tl-preview { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 60vh; overflow: auto; background: #fff; }
+.tl-preview img { display: block; max-width: 100%; height: auto; }
