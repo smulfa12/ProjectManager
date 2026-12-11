@@ -4,6 +4,7 @@
 import * as inapp from '../../service/inapp-reminder.service.js';
 import * as store from '../../service/store.service.js';
 import * as activities from '../../service/activity.service.js';
+import * as reminder from '../../service/reminder.service.js';
 import { esc, openModal, toast } from '../../service/ui.service.js';
 import { dateLabel, number } from '../../service/format.service.js';
 
@@ -30,11 +31,12 @@ export function openReminderPopup({ onChange } = {}) {
   const modal = openModal({
     title: `🔔 Reminder hari ini — ${dateLabel(r.date)}`,
     body: `
-      <p>Halo <b>${esc(r.member.name)}</b> 👋
-        ${r.empty ? 'Tidak ada target maupun activity terlambat hari ini. 🎉' : `Target hari ini <b>${r.today.length}</b> activity${r.hours ? ` (± ${number(r.hours)} jam)` : ''}, terlambat <b class="${r.overdue.length ? 'text-red' : ''}">${r.overdue.length}</b>.`}</p>
+      ${r.ownLeave ? `<p class="small text-amber">🌴 Anda tercatat ${esc(r.ownLeave.type.toLowerCase())} hari ini.</p>` : ''}<p>Halo <b>${esc(r.member.name)}</b> 👋
+        ${!r.today.length && !r.overdue.length && !r.progress.length ? 'Tidak ada target maupun activity terlambat hari ini. 🎉' : `Target hari ini <b>${r.today.length}</b> activity${r.hours ? ` (± ${number(r.hours)} jam)` : ''}, terlambat <b class="${r.overdue.length ? 'text-red' : ''}">${r.overdue.length}</b>.`}</p>
       ${list('🎯 Target hari ini', 'blue', r.today)}
       ${list('⏰ Terlambat', 'red', r.overdue)}
       ${list('🔄 Sedang dikerjakan', 'amber', r.progress)}
+      ${r.leaves?.length ? `<div class="rem-list"><div class="rem-list__head tone-teal">🌴 Rekan terkait cuti (7 hari ke depan) <b>${r.leaves.length}</b></div><ul>${r.leaves.map((l) => `<li><span>${esc(reminder.leaveLine(l))}</span>${l.note ? `<small class="muted">${esc(l.note)}</small>` : ''}</li>`).join('')}</ul></div>` : ''}
       <p class="muted small">Mohon update progress & realisasi activity hari ini.</p>
       <div class="form-actions">
         <a class="btn btn--ghost mr-auto" href="#/activity?view=kanban" data-go>Buka Activity</a>

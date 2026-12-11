@@ -4,7 +4,9 @@
  */
 import * as auth from '../service/auth.service.js';
 import * as store from '../service/store.service.js';
-import { esc, confirmDialog } from '../service/ui.service.js';
+import { esc, confirmDialog, toast } from '../service/ui.service.js';
+import * as leaves from '../service/leave.service.js';
+import { dateLabel } from '../service/format.service.js';
 import { navigate } from '../service/router.service.js';
 import { APP_VERSION } from '../service/version.service.js';
 import * as inapp from '../service/inapp-reminder.service.js';
@@ -12,6 +14,7 @@ import { openReminderPopup } from './shared/reminder-popup.js';
 
 export const MENU = [
   { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard Workload', group: 'Utama' },
+  { path: '/leave', section: 'leave', icon: '🌴', label: 'Cuti Tim', group: 'Utama' },
   { path: '/inquiry', section: 'inquiry', icon: '🔎', label: 'Inquiry Project', group: 'Project' },
   { path: '/project', section: 'project', icon: '📁', label: 'List Project', group: 'Project' },
   { path: '/meeting', section: 'meeting', icon: '📝', label: 'Weekly Meeting', group: 'Project' },
@@ -118,4 +121,18 @@ export function highlightNav(path) {
   renderUser();
   renderViewAs();
   autoReminder(path);
+  leaveNotice(path);
+}
+
+/** Notifikasi cuti baru rekan terkait (satu tim / client / project), sekali per cuti per browser. */
+function leaveNotice(path) {
+  if (path === '/login' || !auth.currentUser() || auth.viewAsMember()) return;
+  const fresh = leaves.takeNew(auth.currentMember());
+  fresh.slice(0, 3).forEach((l, i) => {
+    const t = leaves.typeOf(l.type);
+    const name = store.get('members', l.memberId)?.name || '?';
+    const backup = l.backupId ? ` · backup ${store.get('members', l.backupId)?.name || ''}` : '';
+    setTimeout(() => toast(`${t.icon} ${name} ${t.key.toLowerCase()} ${l.fromDate === l.toDate ? dateLabel(l.fromDate) : `${dateLabel(l.fromDate)} – ${dateLabel(l.toDate)}`}${backup}`), 400 + i * 1800);
+  });
+  if (fresh.length > 3) setTimeout(() => toast(`🌴 +${fresh.length - 3} jadwal cuti rekan lainnya — lihat menu Cuti Tim`), 400 + 3 * 1800);
 }

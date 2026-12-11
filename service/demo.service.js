@@ -100,6 +100,10 @@ export async function loadDemo() {
   await store.bulkAdd('projects', projects);
   await store.bulkAdd('history', history);
   await store.bulkAdd('activities', activities);
+  await store.bulkAdd('leaves', [
+    row('lv1', { memberId: 'm2', fromDate: t, toDate: d(1), type: 'Cuti', halfDay: false, backupId: 'm1', note: 'Urgent via WA', byEmail: 'demo' }),
+    row('lv2', { memberId: 'm3', fromDate: d(4), toDate: d(4), type: 'Izin', halfDay: true, backupId: '', note: '', byEmail: 'demo' }),
+  ]);
   // batas SLA & timeline otomatis untuk PRL contoh
   for (const p of projects.filter((x) => x.priority)) {
     const d = sla.dues(p);

@@ -32,6 +32,7 @@ import clientDetail from './program/client/client-detail.js';
 // Need Attention per client
 import attentionPage from './program/attention/attention.js';
 import objectPage from './program/object/object.js';
+import leavePage from './program/leave/leave.js';
 // Setting SLA per client (PRL)
 import slaSetting from './program/sla/sla-setting.js';
 // Setting SDLC (step CR & PRL)
@@ -48,7 +49,7 @@ import settings from './program/settings/settings.js';
 // alamat lama menu Laporan Aktivitas → tab di menu Laporan
 const oldActivityReport = { path: '/my-report', title: 'Laporan', render: () => location.replace('#/report?tab=aktivitas') };
 
-const MODULES = [login, dashboard, inquiry, projectList, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, attentionPage, objectPage, slaSetting, sdlcSetting, trend, report, oldActivityReport, reminder, settings];
+const MODULES = [login, dashboard, inquiry, projectList, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, attentionPage, objectPage, leavePage, slaSetting, sdlcSetting, trend, report, oldActivityReport, reminder, settings];
 
 setupShell();
 // dropdown dengan banyak pilihan (project/No Jira, client, member, …) bisa dicari di semua menu

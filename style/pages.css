@@ -302,3 +302,7 @@ tr.is-muted td b { font-weight: 500; }
 /* Export timeline gambar */
 .tl-preview { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 60vh; overflow: auto; background: #fff; }
 .tl-preview img { display: block; max-width: 100%; height: auto; }
+/* Cuti Tim */
+.text-teal { color: #0f766e; }
+.leave-impact { margin-top: 8px; }
+.leave-impact ul { margin: 4px 0 0 18px; }

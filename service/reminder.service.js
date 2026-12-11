@@ -12,6 +12,7 @@ import * as members from './member.service.js';
 import * as master from './master.service.js';
 import { today, dateLabel, workDays } from './format.service.js';
 import * as auth from './auth.service.js';
+import * as leaves from './leave.service.js';
 
 /** Isi reminder satu member pada tanggal tertentu. */
 export function forMember(member, date = today()) {
@@ -22,7 +23,10 @@ export function forMember(member, date = today()) {
   const progress = mine.filter((a) => a.status === 'progress' && !todayList.includes(a) && !overdue.includes(a));
   // jam per hari = estimasi jam activity ÷ jumlah hari kerja activity
   const hours = Math.round(todayList.reduce((s, a) => s + (Number(a.planHours) || 0) / (workDays(a.planStart, a.planEnd) || 1), 0) * 10) / 10;
-  return { member, date, today: todayList, overdue, progress, hours, empty: !todayList.length && !overdue.length && !progress.length };
+  // rekan terkait yang cuti hari ini s/d 7 hari ke depan
+  const colleagues = leaves.forColleagues(member, 7);
+  const own = leaves.onLeave(member.id, date);
+  return { member, date, today: todayList, overdue, progress, hours, leaves: colleagues, ownLeave: own, empty: !todayList.length && !overdue.length && !progress.length && !colleagues.length };
 }
 
 /** Preview untuk semua member aktif yang menerima reminder. */
@@ -37,6 +41,10 @@ export function preview(date = today()) {
 
 const projectLabel = (a) => (a.projectId || a.clientId ? activities.scopeLabel(a).replace('🛠 ', '') : 'Internal');
 
+/** Baris info rekan cuti (7 hari ke depan). */
+export const leaveLine = (l) => `${store.get('members', l.memberId)?.name || '?'} — ${l.type}${l.halfDay ? ' ½ hari' : ''} ${l.fromDate === l.toDate ? dateLabel(l.fromDate) : `${dateLabel(l.fromDate)} s/d ${dateLabel(l.toDate)}`}${l.backupId ? `, backup ${store.get('members', l.backupId)?.name || ''}` : ''}`;
+const leaveBlock = (r) => (r.leaves?.length ? `\nREKAN CUTI 7 HARI KE DEPAN (${r.leaves.length}):\n${r.leaves.map((l) => '- ' + leaveLine(l)).join('\n')}\n` : '');
+
 /** Teks email polos (untuk mailto & salin). */
 export function plainText(r) {
   const line = (a) => `- ${a.title} [${projectLabel(a)}] target ${dateLabel(a.planStart)} s/d ${dateLabel(a.planEnd)}, progress ${a.progress || 0}%`;
@@ -44,7 +52,7 @@ export function plainText(r) {
   return `Halo ${r.member.name},
 
 Berikut reminder aktivitas & target harian ${dateLabel(r.date)}:
-${block('TARGET HARI INI', r.today)}${block('TERLAMBAT', r.overdue)}${block('SEDANG DIKERJAKAN', r.progress)}
+${block('TARGET HARI INI', r.today)}${block('TERLAMBAT', r.overdue)}${block('SEDANG DIKERJAKAN', r.progress)}${leaveBlock(r)}
 Mohon update progress & realisasi activity di aplikasi Project Manager.
 
 Terima kasih.`;
