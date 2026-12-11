@@ -10,6 +10,7 @@ import * as clients from './client.service.js';
 import * as master from './master.service.js';
 import * as maintenance from './maintenance.service.js';
 import { inRange, today, addDays } from './format.service.js';
+import * as leaves from './leave.service.js';
 
 const projectDate = (p) => p.date || p.createdAt?.slice(0, 10) || '';
 
@@ -59,13 +60,17 @@ export function build({ from, to, clientId = '', type = '', team = '' }) {
   const teams = [...new Set(related.map((m) => m.team || 'Tanpa Tim'))].sort();
   const memberRows = related.filter((m) => !team || (m.team || 'Tanpa Tim') === team).map((m) => {
     const load = activities.memberLoad(m.id, window);
-    const capacity = load.capacityDays * (Number(m.dailyHours) || 8);
+    // hari cuti mengurangi kapasitas
+    const leaveDays = leaves.leaveDays(m.id, window.from, window.to);
+    const capacity = Math.max(0, load.capacityDays - leaveDays) * (Number(m.dailyHours) || 8);
     const mine = acts.filter((a) => a.memberId === m.id);
     const assigned = rows.filter((p) => (p.members || []).some((x) => x.memberId === m.id));
     return {
       member: m,
       ...load,
       capacity,
+      leaveDays,
+      onLeave: leaves.onLeave(m.id),
       utilization: capacity ? (load.plannedHours / capacity) * 100 : 0,
       activitiesInScope: mine.length,
       projects: assigned.length,

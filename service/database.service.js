@@ -62,6 +62,11 @@ export const TABLES = {
     lazy: true, // data besar: dimuat per client saat menu Versioning Object / tab Object dibuka
     columns: ['id', 'clientId', 'period', 'fileName', 'summary', 'details', 'appliedAt', 'byEmail', 'createdAt', 'updatedAt'],
   },
+  leaves: {
+    table: 'pm_leaves',
+    optional: true, // migrasi 023
+    columns: ['id', 'memberId', 'fromDate', 'toDate', 'type', 'halfDay', 'backupId', 'note', 'byEmail', 'createdAt', 'updatedAt'],
+  },
   reminderLogs: {
     table: 'pm_reminder_logs',
     columns: ['id', 'memberId', 'email', 'subject', 'status', 'detail', 'source', 'createdAt', 'updatedAt'],

@@ -84,7 +84,7 @@ async function sendEmail({ to, cc, subject, html }: { to: string; cc?: string[];
 
 type Row = Record<string, any>;
 
-function buildEmail(member: Row, items: { today: Row[]; overdue: Row[]; progress: Row[] }, ctx: { projects: Map<string, Row>; clients: Map<string, Row>; date: string; appUrl: string }) {
+function buildEmail(member: Row, items: { today: Row[]; overdue: Row[]; progress: Row[]; leaves: Row[] }, ctx: { projects: Map<string, Row>; clients: Map<string, Row>; members: Map<string, Row>; date: string; appUrl: string }) {
   const label = (a: Row) => {
     const p = ctx.projects.get(a.project_id);
     // activity maintenance bank: tanpa project, terhubung ke client
@@ -115,6 +115,13 @@ function buildEmail(member: Row, items: { today: Row[]; overdue: Row[]; progress
       ${table('🎯 Target hari ini', '#1d4ed8', items.today)}
       ${table('⏰ Terlambat', '#b91c1c', items.overdue)}
       ${table('🔄 Sedang dikerjakan', '#b45309', items.progress)}
+      ${items.leaves.length
+        ? `<h3 style="margin:20px 0 8px;color:#0f766e;font-size:15px">🌴 Rekan terkait cuti 7 hari ke depan (${items.leaves.length})</h3>
+           <table cellpadding="8" style="border-collapse:collapse;width:100%;font-size:13px">
+             <tr style="background:#f3f4f6;text-align:left"><th>Nama</th><th>Tanggal</th><th>Jenis</th><th>Backup</th></tr>
+             ${items.leaves.map((l) => `<tr style="border-bottom:1px solid #e5e7eb"><td>${esc(ctx.members.get(l.member_id)?.name || '-')}</td><td>${esc(l.from_date)}${l.to_date !== l.from_date ? ' s/d ' + esc(l.to_date) : ''}</td><td>${esc(l.type || 'Cuti')}${l.half_day ? ' (½ hari)' : ''}</td><td>${esc(ctx.members.get(l.backup_id)?.name || '-')}</td></tr>`).join('')}
+           </table>`
+        : ''}
       ${ctx.appUrl ? `<p style="margin-top:24px"><a href="${esc(ctx.appUrl)}#/activity" style="background:#2563eb;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Update progress di aplikasi</a></p>` : ''}
       <p style="color:#9ca3af;font-size:12px;margin-top:24px">Email otomatis dari Project Manager. Mohon update realisasi activity setiap hari.</p>
     </div>`;
@@ -133,10 +140,13 @@ Deno.serve(async (req) => {
     db.from('pm_members').select('*').eq('active', true),
     // Backlog belum masuk antrian kerja → tidak diingatkan
     db.from('pm_activities').select('*').not('status', 'in', '(done,backlog)'),
-    db.from('pm_projects').select('id, code, title, client_id'),
+    db.from('pm_projects').select('id, code, title, client_id, members'),
     db.from('pm_clients').select('id, code, name'),
     db.from('pm_settings').select('key, value').eq('key', 'pm.reminder'),
   ]);
+  // Cuti Tim (migrasi 023) — tabel belum ada → dilewati
+  const leavesRes = await db.from('pm_leaves').select('*');
+  const leaveRows: Row[] = leavesRes.error ? [] : leavesRes.data || [];
   const err = members.error || activities.error || projects.error || clients.error || settings.error;
   if (err) return json({ error: err.message }, 500);
 
@@ -150,6 +160,24 @@ Deno.serve(async (req) => {
     appUrl: config.appUrl || '',
     projects: new Map((projects.data || []).map((p: Row) => [p.id, p])),
     clients: new Map((clients.data || []).map((c: Row) => [c.id, c])),
+    members: new Map((members.data || []).map((x: Row) => [x.id, x])),
+  };
+  const plus7 = new Date(date + 'T00:00:00Z');
+  plus7.setUTCDate(plus7.getUTCDate() + 7);
+  const until = plus7.toISOString().slice(0, 10);
+  // rekan terkait: satu tim, client yang sama, atau satu project
+  const related = (m: Row) => {
+    const ids = new Set<string>();
+    const cl = new Set<string>(m.client_ids || []);
+    for (const x of members.data || []) {
+      if (x.id === m.id) continue;
+      if ((m.team && x.team === m.team) || (x.client_ids || []).some((c: string) => cl.has(c))) ids.add(x.id);
+    }
+    for (const p of projects.data || []) {
+      const mem = (p.members || []).map((x: Row) => x.memberId);
+      if (mem.includes(m.id)) mem.forEach((id: string) => id !== m.id && ids.add(id));
+    }
+    return ids;
   };
   const cc = String(config.cc || '').split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -161,6 +189,10 @@ Deno.serve(async (req) => {
       today: mine.filter((a: Row) => a.plan_start && a.plan_end && a.plan_start <= date && a.plan_end >= date),
       overdue: mine.filter((a: Row) => a.plan_end && a.plan_end < date),
       progress: mine.filter((a: Row) => a.status === 'progress' && !(a.plan_start <= date && a.plan_end >= date) && !(a.plan_end < date)),
+      leaves: (() => {
+        const rel = related(m);
+        return leaveRows.filter((l) => rel.has(l.member_id) && l.from_date <= until && l.to_date >= date).sort((a, b) => String(a.from_date).localeCompare(String(b.from_date)));
+      })(),
     };
     const subject = `[Reminder] Target ${date} — ${items.today.length} activity, ${items.overdue.length} terlambat`;
     let status = 'sent';
@@ -168,7 +200,7 @@ Deno.serve(async (req) => {
     if (!m.email) {
       status = 'skipped';
       detail = 'Email member kosong';
-    } else if (!items.today.length && !items.overdue.length && !items.progress.length) {
+    } else if (!items.today.length && !items.overdue.length && !items.progress.length && !items.leaves.length) {
       status = 'skipped';
       detail = 'Tidak ada activity';
     } else if (!body.dryRun) {

@@ -8,6 +8,7 @@ import * as clients from '../../service/client.service.js';
 import * as master from '../../service/master.service.js';
 import * as members from '../../service/member.service.js';
 import * as activities from '../../service/activity.service.js';
+import * as leaves from '../../service/leave.service.js';
 import * as auth from '../../service/auth.service.js';
 import { loadDemo } from '../../service/demo.service.js';
 import * as followup from '../../service/followup.service.js';
@@ -72,7 +73,8 @@ function openWorkloadDetail(memberId, onChanged) {
   const body = modal.el.querySelector('[data-wl-body]');
   const draw = () => {
     const load = activities.memberLoad(memberId, range);
-    const cap = load.capacityDays * (Number(m?.dailyHours) || 8);
+    const off = leaves.leaveDays(memberId, range.from, range.to);
+    const cap = Math.max(0, load.capacityDays - off) * (Number(m?.dailyHours) || 8);
     const util = cap ? (load.plannedHours / cap) * 100 : 0;
     const row = (x) => {
       const a = x.activity;
@@ -87,7 +89,7 @@ function openWorkloadDetail(memberId, onChanged) {
       </tr>`;
     };
     body.innerHTML = `
-      <p class="small">2 minggu ke depan (${dateLabel(range.from)} – ${dateLabel(range.to)}): kapasitas <b>${load.capacityDays} hari kerja × ${Number(m?.dailyHours) || 8} jam = ${number(cap)} jam</b> · jam dihitung <b>${number(Math.round(load.plannedHours))} jam</b> → <span class="badge tone-${utilTone(util)}">${pct(util)}</span></p>
+      <p class="small">2 minggu ke depan (${dateLabel(range.from)} – ${dateLabel(range.to)}): kapasitas <b>${number(load.capacityDays - off)} hari kerja${off ? ` (${number(load.capacityDays)} − ${number(off)} hari cuti)` : ''} × ${Number(m?.dailyHours) || 8} jam = ${number(cap)} jam</b> · jam dihitung <b>${number(Math.round(load.plannedHours))} jam</b> → <span class="badge tone-${utilTone(util)}">${pct(util)}</span></p>
       ${load.items.length
         ? `<div class="table-wrap"><table class="table table--compact">
             <thead><tr><th>Activity</th><th>Rencana</th><th class="num" title="Hari kerja yang jatuh di 2 minggu ini">Hari</th><th class="num">Jam/hari</th><th>Sumber</th><th class="num">Jam dihitung</th><th>Catatan</th></tr></thead>
@@ -225,7 +227,7 @@ function render(el, state) {
               ${members.avatar(r.member, 34)}
               <div class="grow">
                 <div class="row-between"><b>${esc(r.member.name)}</b><button type="button" class="badge badge--btn tone-${utilTone(r.utilization)}" data-wl-member="${esc(r.member.id)}" title="Klik untuk rincian. "Jam rencana ${Math.round(r.plannedHours)} / kapasitas ${Math.round(r.capacity)} jam (2 minggu ke depan).">${pct(r.utilization)}</button></div>
-                <div class="muted small">${esc(r.member.team || '-')} · ${r.projects} project · ${r.open} activity open${r.overdue ? ` · <span class="text-red">${r.overdue} terlambat</span>` : ''}${r.held ? ` · ⏸ ${r.held} hold` : ''}</div>
+                <div class="muted small">${esc(r.member.team || '-')} · ${r.projects} project · ${r.open} activity open${r.overdue ? ` · <span class="text-red">${r.overdue} terlambat</span>` : ''}${r.held ? ` · ⏸ ${r.held} hold` : ''}${r.onLeave ? ` · <span class="text-teal">🌴 ${esc(r.onLeave.type.toLowerCase())} hari ini</span>` : r.leaveDays ? ` · 🌴 cuti ${number(r.leaveDays)} hari` : ''}</div>
                 ${progressBar(Math.min(r.utilization, 100), utilTone(r.utilization))}
               </div>
             </li>`)
