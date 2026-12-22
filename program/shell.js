@@ -18,22 +18,16 @@ import { openNotifySettings } from './shared/notify-settings.js';
 import * as backup from '../service/backup.service.js';
 
 export const MENU = [
-  { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard Workload', group: 'Utama' },
-  { path: '/leave', section: 'leave', icon: '🌴', label: 'Cuti Tim', group: 'Utama' },
-  { path: '/calendar', section: 'calendar', icon: '📆', label: 'Kalender Tim', group: 'Utama' },
-  { path: '/inquiry', section: 'inquiry', icon: '🔎', label: 'Inquiry Project', group: 'Project' },
-  { path: '/project', section: 'project', icon: '📁', label: 'List Project', group: 'Project' },
+  { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard', group: 'Utama', alias: ['workload'] },
+  { path: '/calendar', section: 'calendar', icon: '📆', label: 'Kalender', group: 'Utama', alias: ['cuti', 'libur', 'leave'] },
+  { path: '/project', section: 'project', icon: '📁', label: 'Project', group: 'Project', alias: ['inquiry', 'list project', 'filter'] },
+  { path: '/activity', section: 'activity', icon: '🗓️', label: 'Activity', group: 'Project', alias: ['gantt', 'kanban', 'member'] },
   { path: '/meeting', section: 'meeting', icon: '📝', label: 'Weekly Meeting', group: 'Project' },
-  { path: '/activity', section: 'activity', icon: '🗓️', label: 'Activity Member', group: 'Project' },
   { path: '/object', section: 'object', icon: '🧩', label: 'Versioning Object', group: 'Project' },
-  { path: '/client', section: 'client', icon: '🏦', label: 'Monitoring Client', group: 'Client' },
+  { path: '/client', section: 'client', icon: '🏦', label: 'Client', group: 'Client', alias: ['monitoring client', 'maintenance', 'kontrak'] },
   { path: '/attention', section: 'attention', icon: '⚠️', label: 'Need Attention', group: 'Client' },
-  { path: '/trend', section: 'trend', icon: '📈', label: 'History Trend', group: 'Laporan' },
-  { path: '/report', section: 'report', icon: '📑', label: 'Laporan', group: 'Laporan' },
-  { path: '/sla', section: 'sla', icon: '⏱️', label: 'Setting SLA', admin: true, group: 'Pengaturan' },
-  { path: '/sdlc', section: 'sdlc', icon: '🧭', label: 'Setting SDLC', admin: true, group: 'Pengaturan' },
-  { path: '/reminder', section: 'reminder', icon: '⏰', label: 'Reminder', admin: true, group: 'Pengaturan' },
-  { path: '/settings', section: 'settings', icon: '⚙️', label: 'Setting', admin: true, group: 'Pengaturan' },
+  { path: '/report', section: 'report', icon: '📑', label: 'Laporan', group: 'Laporan', alias: ['history trend', 'tren', 'analitik', 'utilisasi', 'excel', 'ppt'] },
+  { path: '/settings', section: 'settings', icon: '⚙️', label: 'Pengaturan', admin: true, group: 'Admin', alias: ['setting', 'sla', 'sdlc', 'reminder', 'backup', 'user', 'harga'] },
 ];
 
 /** Hanya admin yang boleh membuka halaman Setting. */
@@ -108,8 +102,8 @@ function renderViewAs() {
 /** Pasang sidebar sekali di awal. */
 const BOTTOM = [
   { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard' },
-  { path: '/activity', section: 'activity', icon: '🗓️', label: 'Activity' },
   { path: '/project', section: 'project', icon: '📁', label: 'Project' },
+  { path: '/activity', section: 'activity', icon: '🗓️', label: 'Activity' },
   { path: '/calendar', section: 'calendar', icon: '📆', label: 'Kalender' },
   { search: true },
 ];
@@ -192,10 +186,10 @@ function adminNotice(path) {
   adminChecked = true;
   setTimeout(async () => {
     const miss = await dbcheck.pending().catch(() => []);
-    if (miss.length) return toast(`🩺 ${miss.length} migrasi database belum dijalankan (${miss.join(', ')}) — lihat Setting → Database`, 'error');
+    if (miss.length) return toast(`🩺 ${miss.length} migrasi database belum dijalankan (${miss.join(', ')}) — lihat Pengaturan → Data, Backup & Database → Database`, 'error');
     const l = backup.last();
     const days = l ? Math.floor((Date.now() - new Date(l.at)) / 86400000) : Infinity;
-    if (days > 7) toast(`💾 ${l ? `Backup terakhir ${days} hari lalu` : 'Belum pernah backup data'} — Setting → Data & Backup`);
+    if (days > 7) toast(`💾 ${l ? `Backup terakhir ${days} hari lalu` : 'Belum pernah backup data'} — Pengaturan → Data, Backup & Database`);
   }, 6500);
 }
 
@@ -208,7 +202,7 @@ function leaveNotice(path) {
     const name = store.get('members', l.memberId)?.name || '?';
     const backup = l.backupId ? ` · backup ${store.get('members', l.backupId)?.name || ''}` : '';
     const text = `${t.icon} ${name} ${t.key.toLowerCase()} ${l.fromDate === l.toDate ? dateLabel(l.fromDate) : `${dateLabel(l.fromDate)} – ${dateLabel(l.toDate)}`}${backup}`;
-    setTimeout(() => (document.visibilityState === 'visible' ? toast(text) : notify.notify({ cat: 'leave', title: text, href: '/leave', tag: `leave-${l.id}` })), 400 + i * 1800);
+    setTimeout(() => (document.visibilityState === 'visible' ? toast(text) : notify.notify({ cat: 'leave', title: text, href: '/calendar?tab=cuti', tag: `leave-${l.id}` })), 400 + i * 1800);
   });
-  if (fresh.length > 3) setTimeout(() => toast(`🌴 +${fresh.length - 3} jadwal cuti rekan lainnya — lihat menu Cuti Tim`), 400 + 3 * 1800);
+  if (fresh.length > 3) setTimeout(() => toast(`🌴 +${fresh.length - 3} jadwal cuti rekan lainnya — lihat menu Kalender → Daftar Cuti`), 400 + 3 * 1800);
 }

@@ -5,6 +5,7 @@
  */
 import * as trend from '../../service/trend.service.js';
 import * as clients from '../../service/client.service.js';
+import { seg } from '../shared/hub.js';
 import { esc, pageHeader, options, emptyState, statCard, tabs, bindTabs } from '../../service/ui.service.js';
 import { renderUtil, renderSla, renderEstimate } from './trend-analytics.js';
 import { number, rupiah, rupiahShort, monthShort } from '../../service/format.service.js';
@@ -24,16 +25,20 @@ export default {
       ['sla', '⏱️ SLA PRL'],
       ['estimate', '📐 Estimasi vs Realisasi'],
     ];
-    let tab = params?.tab || sessionStorage.getItem(TAB_KEY) || 'closed';
-    if (!TABS.some(([k]) => k === tab)) tab = 'closed';
+    const only = params?.only ? params.only.split(',') : null;
+    const list = only ? TABS.filter(([k]) => only.includes(k)) : TABS;
+    let tab = params?.tab || sessionStorage.getItem(TAB_KEY) || list[0][0];
+    if (!list.some(([k]) => k === tab)) tab = list[0][0];
+    const url = params?.url || ((t) => `#/trend?tab=${t}`);
+    const bar = list.length < 2 ? '' : params?.pills ? `<div class="toolbar-row">${seg(list, tab)}</div>` : tabs(list, tab);
     root.innerHTML = `
       ${pageHeader({ title: 'History Trend', subtitle: 'Tiket close, utilisasi tim, SLA PRL & estimasi vs realisasi mandays', icon: '📈' })}
-      ${tabs(TABS, tab)}
+      ${bar}
       <div data-tab-body></div>`;
     const body = root.querySelector('[data-tab-body]');
     const show = (t) => {
       sessionStorage.setItem(TAB_KEY, t);
-      history.replaceState(null, '', `#/trend?tab=${t}`);
+      history.replaceState(null, '', url(t));
       if (t === 'closed') renderClosed(body);
       if (t === 'util') renderUtil(body);
       if (t === 'sla') renderSla(body);

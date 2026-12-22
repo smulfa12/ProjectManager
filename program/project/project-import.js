@@ -16,7 +16,7 @@ export function openProjectImport({ onDone } = {}) {
     wide: true,
     body: `
       <div class="import-drop" data-drop>
-        <p><b>Pilih file Excel (.xlsx) atau CSV</b> dengan format <i>Export Excel</i> dari List Project.</p>
+        <p><b>Pilih file Excel (.xlsx) atau CSV</b> dengan format <i>Export Excel</i> dari menu Project.</p>
         <input type="file" accept=".xlsx,.xls,.csv" data-file />
         <p class="muted small">• Kolom dikenali dari judulnya (urutan bebas; kolom yang tidak ada di file tidak diubah).<br>
           • <b>ID Project</b> yang sudah ada → project diperbarui. ID kosong / baru → project baru (ID otomatis bila kosong).<br>

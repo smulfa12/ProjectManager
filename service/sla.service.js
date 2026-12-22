@@ -2,7 +2,7 @@
  * SLA Service — SLA tiket PRL per client & per prioritas.
  *
  *  - Dua jenis SLA: solusi SEMENTARA (workaround) dan solusi PERMANEN.
- *  - Nilai SLA diatur per client (Monitoring Client → SLA PRL), satuan:
+ *  - Nilai SLA diatur per client (Pengaturan → SLA PRL), satuan:
  *      "jam"            → jam kalender (24/7)
  *      "hari kerja"     → Senin–Jumat (jam lapor dipertahankan)
  *      "hari kalender"  → semua hari

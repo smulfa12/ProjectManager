@@ -1,7 +1,7 @@
 /**
  * Menu — Setting SLA per Client (khusus tiket PRL)
  * SLA Solusi Sementara & Solusi Permanen per prioritas, per client.
- * Komponen editor juga dipakai di Monitoring Client → tab SLA PRL.
+ * Komponen editor dipakai di Pengaturan → SLA PRL.
  */
 import * as clients from '../../service/client.service.js';
 import * as projects from '../../service/project.service.js';

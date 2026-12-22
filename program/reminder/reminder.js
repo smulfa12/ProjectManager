@@ -28,7 +28,7 @@ function list(title, tone, items) {
 }
 
 function previewCards(rows, cloud) {
-  if (!rows.length) return emptyState('⏰', 'Belum ada member penerima reminder', 'Tambahkan member & email di Setting → User & Client.');
+  if (!rows.length) return emptyState('⏰', 'Belum ada member penerima reminder', 'Tambahkan member & email di Pengaturan → User & Akses.');
   return `<div class="rem-grid">${rows
     .map(
       (r) => `
@@ -95,7 +95,7 @@ export default {
         🔔 <b>Reminder di aplikasi aktif</b> — setiap member melihat pop-up "Reminder hari ini" saat pertama membuka aplikasi tiap hari,
         dan bisa membukanya lagi lewat lonceng 🔔 di bawah nama. Klik <b>Sudah dibaca</b> tercatat di tab <b>Log reminder</b>.
         Tanpa email, tanpa layanan luar.
-        <div class="small muted">Email (opsional): ${cfg.enabled ? `otomatis setiap hari kerja pukul ${esc(cfg.time)} WIB bila Edge Function <code>daily-reminder</code> sudah di-deploy` : 'otomatis dimatikan'}${cloud ? '' : ' · mode lokal: gunakan "Draft email"'}${auth.isAdmin() ? ' · <a href="#/settings?tab=reminder">Atur →</a>' : ''}</div>
+        <div class="small muted">Email (opsional): ${cfg.enabled ? `otomatis setiap hari kerja pukul ${esc(cfg.time)} WIB bila Edge Function <code>daily-reminder</code> sudah di-deploy` : 'otomatis dimatikan'}${cloud ? '' : ' · mode lokal: gunakan "Draft email"'}${auth.isAdmin() ? ' · <a href="#/settings?tab=reminder&sub=email">Atur →</a>' : ''}</div>
       </div>
       <div data-stats></div>
       ${tabs([['preview', '👀 Preview per member'], ['log', '📜 Log reminder']], tab)}

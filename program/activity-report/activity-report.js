@@ -65,7 +65,7 @@ export function renderActivityReport(el, params = {}) {
     if (!admin) f.memberId = me?.id || '';
 
     if (!admin && !me) {
-      el.innerHTML = `${emptyState('👤', 'Akun Anda belum terdaftar sebagai user', 'Hubungi admin untuk didaftarkan di Setting → User & Client.')}`;
+      el.innerHTML = `${emptyState('👤', 'Akun Anda belum terdaftar sebagai user', 'Hubungi admin untuk didaftarkan di Pengaturan → User & Akses.')}`;
       return;
     }
 

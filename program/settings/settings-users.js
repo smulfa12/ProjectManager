@@ -118,7 +118,7 @@ export function renderUsers(el) {
         : emptyState('👥', 'Belum ada user', 'Tambahkan user / member tim beserta client yang di-handle.')}
       </section>
       <div class="alert alert--info small">🔒 <b>Akses data per client</b>: selain Admin, user hanya melihat data client yang dicentang —
-        Dashboard, Inquiry Project, List Project, Weekly Meeting, Monitoring Client, Activity Member, History Trend & Reminder.
+        Dashboard, Kalender, Project, Activity, Weekly Meeting, Client, Need Attention, Laporan & Reminder.
         Dibatasi juga di database (Row Level Security). Klik 👁 untuk melihat aplikasi persis seperti user tersebut.</div>
       <p class="muted small">Akun login dibuat di Supabase → Authentication → Users. Email akun harus sama dengan email user di sini.</p>`;
 

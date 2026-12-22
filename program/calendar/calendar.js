@@ -216,7 +216,7 @@ export default {
       let evs = [];
       const sum = (from, to, label) => {
         const inRange = evs.filter((e) => e.to >= from && e.from <= to);
-        return `<p class="muted small cal-sum">${label}: ${KINDS.filter((k) => f.kinds.has(k.key)).map((k) => `${k.icon} ${inRange.filter((e) => e.kind === k.key).length} ${k.label.toLowerCase()}`).join(' · ')}${master.holidays().length ? '' : ' · <b>Daftar libur nasional belum diisi</b> (Setting → Master Data)'}</p>`;
+        return `<p class="muted small cal-sum">${label}: ${KINDS.filter((k) => f.kinds.has(k.key)).map((k) => `${k.icon} ${inRange.filter((e) => e.kind === k.key).length} ${k.label.toLowerCase()}`).join(' · ')}${master.holidays().length ? '' : ' · <b>Daftar libur nasional belum diisi</b> (Pengaturan → Master Data)'}</p>`;
       };
       if (f.view === 'month') {
         const ym = f.date.slice(0, 7);

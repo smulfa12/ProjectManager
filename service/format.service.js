@@ -77,7 +77,7 @@ export function diffDays(a, b) {
 export const daysUntil = (iso) => (iso ? diffDays(today(), iso) : null);
 
 /* ---------- Hari kerja & libur nasional ----------
- * Daftar libur diatur di Setting → Master Data (pm.holidays); master.service mendaftarkan sumbernya. */
+ * Daftar libur diatur di Pengaturan → Master Data (pm.holidays); master.service mendaftarkan sumbernya. */
 let holidaySource = () => [];
 let holidayCache = { src: null, map: new Map() };
 export function setHolidaySource(fn) {

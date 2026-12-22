@@ -108,7 +108,7 @@ export async function parse(file) {
   const sheets = await excel.readFile(file);
   // pilih sheet yang punya baris judul (utamakan sheet project / PRL)
   const candidates = sheets.map((s) => ({ ...s, header: findHeader(s.rows) })).filter((s) => s.header >= 0);
-  if (!candidates.length) throw new Error('Judul kolom tidak dikenali. Gunakan file hasil "Export Excel" dari List Project.');
+  if (!candidates.length) throw new Error('Judul kolom tidak dikenali. Gunakan file hasil "Export Excel" dari menu Project.');
 
   const items = [];
   const mapped = new Map();

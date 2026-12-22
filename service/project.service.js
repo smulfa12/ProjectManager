@@ -288,7 +288,7 @@ export function ticketKind(p) {
   return 'Lainnya';
 }
 /**
- * Link tiket Jira (hanya tiket BV-): URL dasar (Setting → Master Data) + No Jira.
+ * Link tiket Jira (hanya tiket BV-): URL dasar (Pengaturan → Master Data) + No Jira.
  * "BV 5335" / "bv-5335" dirapikan menjadi "BV-5335". Selain BV- (mis. Channel) tidak punya link.
  */
 export function jiraUrl(p) {
