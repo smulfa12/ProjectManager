@@ -69,6 +69,11 @@ export const TABLES = {
     optional: true, // migrasi 023
     columns: ['id', 'memberId', 'fromDate', 'toDate', 'type', 'halfDay', 'backupId', 'note', 'byEmail', 'createdAt', 'updatedAt'],
   },
+  todos: {
+    table: 'pm_todos',
+    optional: true, // migrasi 025 — pribadi: RLS hanya mengembalikan to-do milik user login
+    columns: ['id', 'memberId', 'title', 'dueDate', 'projectId', 'doneAt', 'pinned', 'activityId', 'fuKey', 'fuSeverity', 'snoozeUntil', 'createdAt', 'updatedAt'],
+  },
   reminderLogs: {
     table: 'pm_reminder_logs',
     recent: { column: 'createdAt', months: 3 },
