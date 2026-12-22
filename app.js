@@ -77,7 +77,7 @@ MODULES.forEach((m) => router.register(m));
 
 // Muat sesi & data (Supabase / lokal) lalu tampilkan halaman pertama
 try {
-  await initAuth({ onRemoteChange: () => router.refreshInBackground(isUserBusy) });
+  await initAuth({ onRemoteChange: (change) => router.refreshInBackground(isUserBusy, change) });
 } catch (err) {
   console.error('Gagal memuat data', err);
 }
