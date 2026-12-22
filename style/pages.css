@@ -337,3 +337,7 @@ tr.is-muted td b { font-weight: 500; }
   .cal__day { min-height: 70px; padding: 2px; }
   .cal__ev { font-size: 9.5px; padding: 0 3px; }
 }
+@media (max-width: 720px) {
+  .kanban { grid-template-columns: repeat(4, 84vw); scroll-snap-type: x mandatory; gap: 10px; margin: 0 -12px; padding: 0 12px 8px; }
+  .kcol { scroll-snap-align: start; min-height: 200px; }
+}

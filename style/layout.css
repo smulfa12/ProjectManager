@@ -74,3 +74,25 @@ body.auth-page .main, body.booting .main { margin-left: 0; }
 .bell:hover { background: var(--primary-soft); }
 .bell__count { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #64748b; color: #fff; font-size: 10.5px; line-height: 18px; font-weight: 700; }
 .bell--unread .bell__count { background: var(--coral); }
+
+/* ===== Navigasi bawah (HP) ===== */
+.bottom-nav { display: none; }
+@media (max-width: 900px) {
+  .bottom-nav {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: var(--surface); border-top: 1px solid var(--line);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 14px rgba(31, 29, 77, 0.06);
+  }
+  .bottom-nav a, .bottom-nav button {
+    all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 5px 2px; border-radius: 8px; font-size: 10.5px; font-weight: 600; color: var(--muted); cursor: pointer; text-align: center;
+  }
+  .bottom-nav span { font-size: 19px; line-height: 1.2; }
+  .bottom-nav .on { color: var(--primary); background: var(--primary-soft); }
+  body.auth-page .bottom-nav, body.booting .bottom-nav { display: none; }
+  .app { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+.userbox__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 900px) { .toast { bottom: calc(78px + env(safe-area-inset-bottom)) !important; } }

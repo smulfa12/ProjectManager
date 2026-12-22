@@ -13,6 +13,8 @@ import * as inapp from '../service/inapp-reminder.service.js';
 import { openReminderPopup } from './shared/reminder-popup.js';
 import * as dbcheck from '../service/dbcheck.service.js';
 import { openSearch, bindSearchShortcut } from './shared/global-search.js';
+import * as notify from '../service/notify.service.js';
+import { openNotifySettings } from './shared/notify-settings.js';
 import * as backup from '../service/backup.service.js';
 
 export const MENU = [
@@ -52,8 +54,12 @@ function renderUser() {
         ${me ? bell() : ''}
       </div>
       <div class="userbox__role">${esc(auth.roleLabel())}${store.mode() === 'local' ? ' · Mode lokal' : ''} <span class="userbox__version" title="Versi aplikasi">${APP_VERSION}</span></div>
-      ${store.mode() === 'cloud' ? '<button class="btn btn--sm btn--ghost-dark" data-logout>Keluar</button>' : ''}`
+      <div class="userbox__actions">
+        <button class="btn btn--sm btn--ghost-dark" data-notify-set title="Notifikasi browser">${notify.active() ? '🔔' : '🔕'} Notifikasi</button>
+        ${store.mode() === 'cloud' ? '<button class="btn btn--sm btn--ghost-dark" data-logout>Keluar</button>' : ''}
+      </div>`
     : '';
+  box.querySelector('[data-notify-set]')?.addEventListener('click', () => openNotifySettings(renderUser));
   box.querySelector('[data-bell]')?.addEventListener('click', () => openReminderPopup({ onChange: renderUser }));
   box.querySelector('[data-logout]')?.addEventListener('click', async () => {
     if (!(await confirmDialog('Keluar dari aplikasi?', { okText: 'Keluar' }))) return;
@@ -100,6 +106,39 @@ function renderViewAs() {
 }
 
 /** Pasang sidebar sekali di awal. */
+const BOTTOM = [
+  { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard' },
+  { path: '/activity', section: 'activity', icon: '🗓️', label: 'Activity' },
+  { path: '/project', section: 'project', icon: '📁', label: 'Project' },
+  { path: '/calendar', section: 'calendar', icon: '📆', label: 'Kalender' },
+  { search: true },
+];
+
+/** Tabel .table--stack tampil sebagai kartu di HP: label tiap sel diisi dari judul kolom. */
+function labelStackTables() {
+  const app = document.getElementById('app');
+  if (!app) return;
+  let pending = false;
+  const run = () => {
+    pending = false;
+    app.querySelectorAll('table.table--stack').forEach((t) => {
+      const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      t.querySelectorAll('tbody tr').forEach((tr) => {
+        if (tr.dataset.labeled === String(heads.length)) return;
+        let i = 0;
+        [...tr.children].forEach((td) => {
+          if (!td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i] || '');
+          i += Number(td.getAttribute('colspan')) || 1;
+        });
+        tr.dataset.labeled = String(heads.length);
+      });
+    });
+  };
+  new MutationObserver(() => {
+    if (!pending) ((pending = true), requestAnimationFrame(run));
+  }).observe(app, { childList: true, subtree: true });
+}
+
 export function setupShell() {
   const nav = document.querySelector('[data-nav]');
   // menu dikelompokkan: judul kelompok + item
@@ -109,6 +148,15 @@ export function setupShell() {
   document.querySelector('.topbar')?.insertAdjacentHTML('beforeend', '<button class="btn btn--icon btn--ghost topbar__search" data-gsearch-top aria-label="Cari">🔍</button>');
   document.querySelector('[data-gsearch-top]')?.addEventListener('click', () => openSearch(MENU));
   bindSearchShortcut(MENU, canSearch);
+  // navigasi bawah (HP)
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<nav class="bottom-nav" data-bottom-nav aria-label="Navigasi cepat">${BOTTOM.map((b) => (b.path ? `<a href="#${b.path}" data-bn="${b.section}"><span>${b.icon}</span>${b.label}</a>` : `<button type="button" data-bn-search><span>🔍</span>Cari</button>`)).join('')}</nav>`
+  );
+  document.querySelector('[data-bn-search]').addEventListener('click', () => openSearch(MENU));
+  labelStackTables();
+  // cuti baru dari rekan (realtime) → toast / notifikasi browser tanpa harus pindah halaman
+  store.onChange((evt) => evt.remote && evt.key === 'leaves' && !evt.deleted && leaveNotice((location.hash.slice(1) || '/').split('?')[0]));
   nav.innerHTML = MENU.map((m, i) => `${m.group !== MENU[i - 1]?.group ? `<div class="nav__group" data-group="${m.group}">${m.group}</div>` : ''}<a href="#${m.path}" data-section="${m.section}" data-in="${m.group}"><span class="nav__icon">${m.icon}</span><span>${m.label}</span></a>`).join('');
   document.querySelector('[data-menu-toggle]')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
   document.querySelector('[data-nav-backdrop]')?.addEventListener('click', () => document.body.classList.remove('nav-open'));
@@ -128,6 +176,8 @@ export function highlightNav(path) {
   document.querySelectorAll('[data-nav] [data-group]').forEach((g) => {
     g.classList.toggle('hidden', !document.querySelector(`[data-nav] a[data-in="${g.dataset.group}"]:not(.hidden)`));
   });
+  document.querySelectorAll('[data-bn]').forEach((a) => a.classList.toggle('on', a.dataset.bn === active));
+  if (path !== '/login' && auth.currentUser()) notify.start();
   renderUser();
   renderViewAs();
   autoReminder(path);
@@ -157,7 +207,8 @@ function leaveNotice(path) {
     const t = leaves.typeOf(l.type);
     const name = store.get('members', l.memberId)?.name || '?';
     const backup = l.backupId ? ` · backup ${store.get('members', l.backupId)?.name || ''}` : '';
-    setTimeout(() => toast(`${t.icon} ${name} ${t.key.toLowerCase()} ${l.fromDate === l.toDate ? dateLabel(l.fromDate) : `${dateLabel(l.fromDate)} – ${dateLabel(l.toDate)}`}${backup}`), 400 + i * 1800);
+    const text = `${t.icon} ${name} ${t.key.toLowerCase()} ${l.fromDate === l.toDate ? dateLabel(l.fromDate) : `${dateLabel(l.fromDate)} – ${dateLabel(l.toDate)}`}${backup}`;
+    setTimeout(() => (document.visibilityState === 'visible' ? toast(text) : notify.notify({ cat: 'leave', title: text, href: '/leave', tag: `leave-${l.id}` })), 400 + i * 1800);
   });
   if (fresh.length > 3) setTimeout(() => toast(`🌴 +${fresh.length - 3} jadwal cuti rekan lainnya — lihat menu Cuti Tim`), 400 + 3 * 1800);
 }

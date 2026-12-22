@@ -1,0 +1,11 @@
+{
+  "name": "Project Manager",
+  "short_name": "Project Mgr",
+  "description": "Workload, project, activity member & monitoring client",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4b49ac",
+  "icons": [{ "src": "style/assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
