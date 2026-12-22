@@ -11,6 +11,7 @@
  */
 import * as store from './store.service.js';
 import * as master from './master.service.js';
+import { isWorkday } from './format.service.js';
 
 export const UNITS = ['jam', 'hari kerja', 'hari kalender'];
 export const KINDS = [
@@ -50,11 +51,11 @@ export function addDuration(iso, r) {
   if (r.u === 'jam') d.setTime(d.getTime() + v * 3600 * 1000);
   else if (r.u === 'hari kalender') d.setDate(d.getDate() + v);
   else {
-    // hari kerja: lewati Sabtu & Minggu
+    // hari kerja: lewati Sabtu, Minggu & libur nasional
     let left = v;
     while (left > 0) {
       d.setDate(d.getDate() + 1);
-      if (d.getDay() !== 0 && d.getDay() !== 6) left--;
+      if (isWorkday(d)) left--;
     }
   }
   return d.toISOString();

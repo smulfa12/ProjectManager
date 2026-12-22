@@ -12,11 +12,13 @@ import { APP_VERSION } from '../service/version.service.js';
 import * as inapp from '../service/inapp-reminder.service.js';
 import { openReminderPopup } from './shared/reminder-popup.js';
 import * as dbcheck from '../service/dbcheck.service.js';
+import { openSearch, bindSearchShortcut } from './shared/global-search.js';
 import * as backup from '../service/backup.service.js';
 
 export const MENU = [
   { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard Workload', group: 'Utama' },
   { path: '/leave', section: 'leave', icon: '🌴', label: 'Cuti Tim', group: 'Utama' },
+  { path: '/calendar', section: 'calendar', icon: '📆', label: 'Kalender Tim', group: 'Utama' },
   { path: '/inquiry', section: 'inquiry', icon: '🔎', label: 'Inquiry Project', group: 'Project' },
   { path: '/project', section: 'project', icon: '📁', label: 'List Project', group: 'Project' },
   { path: '/meeting', section: 'meeting', icon: '📝', label: 'Weekly Meeting', group: 'Project' },
@@ -101,6 +103,12 @@ function renderViewAs() {
 export function setupShell() {
   const nav = document.querySelector('[data-nav]');
   // menu dikelompokkan: judul kelompok + item
+  const canSearch = () => Boolean(auth.currentUser()) && !document.body.classList.contains('auth-page');
+  nav.insertAdjacentHTML('beforebegin', '<button type="button" class="nav-search" data-gsearch><span>🔍 Cari…</span><kbd>Ctrl K</kbd></button>');
+  document.querySelector('[data-gsearch]').addEventListener('click', () => (document.body.classList.remove('nav-open'), openSearch(MENU)));
+  document.querySelector('.topbar')?.insertAdjacentHTML('beforeend', '<button class="btn btn--icon btn--ghost topbar__search" data-gsearch-top aria-label="Cari">🔍</button>');
+  document.querySelector('[data-gsearch-top]')?.addEventListener('click', () => openSearch(MENU));
+  bindSearchShortcut(MENU, canSearch);
   nav.innerHTML = MENU.map((m, i) => `${m.group !== MENU[i - 1]?.group ? `<div class="nav__group" data-group="${m.group}">${m.group}</div>` : ''}<a href="#${m.path}" data-section="${m.section}" data-in="${m.group}"><span class="nav__icon">${m.icon}</span><span>${m.label}</span></a>`).join('');
   document.querySelector('[data-menu-toggle]')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
   document.querySelector('[data-nav-backdrop]')?.addEventListener('click', () => document.body.classList.remove('nav-open'));
