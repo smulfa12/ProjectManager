@@ -14,7 +14,7 @@ import * as master from './master.service.js';
 import * as projects from './project.service.js';
 import * as db from './database.service.js';
 import { isHeld } from './activity.service.js';
-import { today, addDays, workDays, parseDate, dateLabel } from './format.service.js';
+import { today, addDays, workDays, parseDate, dateLabel, isWorkday } from './format.service.js';
 
 export { isHeld };
 export const HOLD_STATUS = 'Hold';
@@ -25,13 +25,13 @@ export const activeHold = (p) => holds(p).find((h) => !h.to) || null;
 /** Lama hold (hari kerja) dari tanggal mulai s/d sehari sebelum dilanjutkan. */
 export const holdDays = (from, to = today()) => (from && to > from ? workDays(from, addDays(to, -1)) : 0);
 
-/** Geser tanggal n hari kerja ke depan (Sabtu/Minggu dilewati). */
+/** Geser tanggal n hari kerja ke depan (Sabtu/Minggu/libur dilewati). */
 export function shiftWorkdays(iso, n) {
   if (!iso || !n) return iso;
   let d = iso;
   for (let left = n; left > 0; ) {
     d = addDays(d, 1);
-    if (![0, 6].includes(parseDate(d).getDay())) left--;
+    if (isWorkday(d)) left--;
   }
   return d;
 }

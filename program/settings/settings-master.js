@@ -47,6 +47,14 @@ export function renderMaster(el) {
         </section>
 
         <section class="card">
+          <div class="card__head"><h3>📅 Libur Nasional & Cuti Bersama</h3>
+            <span class="row gap-sm"><select class="input input--sm" data-hol-year>${[0, 1].map((k) => new Date().getFullYear() + k).map((y) => `<option>${y}</option>`).join('')}</select><button class="btn btn--ghost btn--sm" data-hol-fixed>+ Tanggal tetap</button></span></div>
+          <textarea class="input mono small" rows="8" data-hol placeholder="2027-01-01 Tahun Baru Masehi&#10;17 Agustus 2027 Hari Kemerdekaan&#10;24-26 Desember 2027 Cuti Bersama">${esc(master.holidays().map((h) => `${h.date} ${h.name}`).join('\n'))}</textarea>
+          <p class="muted small">Satu baris satu tanggal (<code>2027-01-01</code>, <code>01/01/2027</code>, atau <code>1 Januari 2027</code>, rentang <code>24-26 Desember 2027</code> boleh), diikuti nama libur. Bisa paste langsung dari daftar SKB libur nasional. Tanggal ini <b>bukan hari kerja</b>: kapasitas workload, durasi SDLC, SLA hari kerja, dan hold ikut melewatinya. "+ Tanggal tetap" hanya mengisi libur yang tanggalnya pasti (1 Jan, 1 Mei, 1 Jun, 17 Agu, 25 Des); libur keagamaan & cuti bersama diisi sesuai SKB.</p>
+          <div class="form-actions"><span class="muted small mr-auto" data-hol-info>${master.holidays().length} tanggal</span><button class="btn btn--primary btn--sm" data-hol-save>Simpan</button></div>
+        </section>
+
+        <section class="card">
           <div class="card__head"><h3>🔗 Link Jira</h3></div>
           <form class="form" data-links>
             <label class="field"><span>URL dasar tiket (No Jira BV- ditambahkan di belakang)</span><input class="input" name="jiraUrl" value="${esc(master.links().jiraUrl)}" /></label>
@@ -100,6 +108,29 @@ export function renderMaster(el) {
       await attempt(() => master.save('pm.workload', v), 'Alokasi default disimpan');
       draw();
     });
+
+    const hol = el.querySelector('[data-hol]');
+    const holInfo = () => {
+      const { list, bad } = master.parseHolidays(hol.value);
+      el.querySelector('[data-hol-info]').textContent = `${list.length} tanggal${bad.length ? ` · ⚠️ ${bad.length} baris tidak terbaca` : ''}`;
+    };
+    hol.addEventListener('input', holInfo);
+    el.querySelector('[data-hol-fixed]').onclick = () => {
+      const y = el.querySelector('[data-hol-year]').value;
+      const { list } = master.parseHolidays(hol.value);
+      const have = new Set(list.map((h) => h.date));
+      const add = master.fixedHolidays(y).filter((h) => !have.has(h.date));
+      const merged = [...list, ...add].sort((a, b) => a.date.localeCompare(b.date));
+      hol.value = merged.map((h) => `${h.date} ${h.name}`).join('\n');
+      holInfo();
+      toast(add.length ? `${add.length} tanggal tetap ${y} ditambahkan — klik Simpan` : `Tanggal tetap ${y} sudah ada`);
+    };
+    el.querySelector('[data-hol-save]').onclick = async () => {
+      const { list, bad } = master.parseHolidays(hol.value);
+      if (bad.length) return toast(`Baris tidak terbaca: ${bad.slice(0, 2).join(' | ')}`, 'error');
+      await attempt(() => master.save('pm.holidays', list), `${list.length} tanggal libur disimpan`);
+      draw();
+    };
 
     el.querySelector('[data-links]').addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -258,3 +258,24 @@ tr[data-open] { cursor: pointer; }
 .combo__none { padding: 10px; color: var(--muted); }
 .chips--xs { margin-top: 4px; gap: 4px; }
 .chips--xs .chip { padding: 2px 8px; font-size: 11px; }
+
+/* ---------- Pencarian global ---------- */
+.nav-search { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 12px 10px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); font-size: 13px; cursor: pointer; }
+.nav-search:hover { border-color: var(--primary); color: var(--primary); }
+.nav-search kbd, .gsearch kbd { font: 600 10px/1 inherit; padding: 3px 5px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--surface-2); color: var(--muted); }
+.topbar__search { margin-left: auto; }
+.gsearch { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; align-items: flex-start; padding: 10vh 16px 16px; }
+.gsearch__backdrop { position: absolute; inset: 0; background: var(--overlay); }
+.gsearch__panel { position: relative; width: min(640px, 100%); max-height: 72vh; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-pop); overflow: hidden; }
+.gsearch__bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.gsearch__input { flex: 1; border: 0; outline: 0; font-size: 16px; background: transparent; color: var(--ink); min-width: 0; }
+.gsearch__list { overflow: auto; padding: 6px; }
+.gsearch__hint { color: var(--muted); font-size: 13px; padding: 14px 10px; margin: 0; }
+.gsearch__group { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 8px 10px 4px; }
+.gsearch__item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.gsearch__item.is-sel { background: var(--primary-soft); }
+.gsearch__item.is-closed { opacity: 0.6; }
+.gsearch__icon { width: 22px; text-align: center; flex: none; }
+.gsearch__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gsearch__text b { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gsearch__text small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

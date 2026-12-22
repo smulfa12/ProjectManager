@@ -306,3 +306,34 @@ tr.is-muted td b { font-weight: 500; }
 .text-teal { color: #0f766e; }
 .leave-impact { margin-top: 8px; }
 .leave-impact ul { margin: 4px 0 0 18px; }
+
+/* ---------- Kalender Tim ---------- */
+.cal-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.cal-toolbar > .row { margin-right: auto; align-items: center; }
+.cal-title { min-width: 140px; text-align: center; font-size: 1.05rem; }
+.cal-kinds { margin-bottom: 10px; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.cal__dow { padding: 6px 8px; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.cal__dow.is-weekend { color: var(--red); }
+.cal__day { min-height: 108px; padding: 4px 5px 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cal__day:nth-child(7n) { border-right: 0; }
+.cal__day.is-off { background: rgba(234, 88, 12, 0.04); }
+.cal__day.is-out { opacity: 0.45; }
+.cal__day.is-today { box-shadow: inset 0 0 0 2px var(--primary); }
+.cal__num { font-size: 12px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.cal__hol { font-size: 10px; font-weight: 600; color: var(--red); }
+.cal__ev, .cal__more { all: unset; box-sizing: border-box; display: block; width: 100%; font-size: 11px; line-height: 1.35; padding: 1px 5px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
+.cal__ev[data-href] { cursor: pointer; }
+.cal__ev[data-href]:hover { filter: brightness(0.94); }
+.cal__more { color: var(--muted); cursor: pointer; }
+.cal__ev--holiday { background: var(--red-bg); color: var(--red); }
+.cal__ev--leave { background: var(--green-bg); color: var(--green); }
+.cal__ev--uat { background: var(--purple-bg); color: var(--purple); }
+.cal__ev--target { background: var(--blue-bg); color: var(--blue); }
+.cal__ev--hold { background: var(--amber-bg); color: var(--amber); }
+.cal-sum { margin-top: 8px; }
+.gantt__day.is-holiday { color: var(--red); font-weight: 700; }
+@media (max-width: 720px) {
+  .cal__day { min-height: 70px; padding: 2px; }
+  .cal__ev { font-size: 9.5px; padding: 0 3px; }
+}

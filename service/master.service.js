@@ -4,6 +4,7 @@
  * dan konfigurasi reminder email. Disimpan di tabel pm_settings (tanpa SQL tambahan).
  */
 import * as store from './store.service.js';
+import { setHolidaySource } from './format.service.js';
 
 export const DEFAULTS = {
   'pm.types': ['CR', 'PRL', 'Change Request', 'Incident', 'Preventive Maintenance', 'Project', 'Enhancement', 'Support'],
@@ -30,6 +31,8 @@ export const DEFAULTS = {
   'pm.reminder': { enabled: true, time: '07:30', cc: '', appUrl: '' },
   // alokasi default (jam/hari) activity tanpa Alokasi / Estimasi jam, per jenis — untuk %workload
   'pm.workload': { step: 8, project: 8, maintenance: 2, internal: 2, sla: 8 },
+  // libur nasional & cuti bersama [{ date: 'YYYY-MM-DD', name }] — dilewati di hari kerja (workload, SDLC, SLA, hold)
+  'pm.holidays': [],
 };
 
 export const get = (key) => store.setting(key, DEFAULTS[key]);
@@ -53,6 +56,52 @@ export const canSetTarget = (status) => targetStatuses().some((s) => s.toLowerCa
 export const isNoCost = (type) => Boolean(type) && noCostTypes().some((t) => t.toLowerCase() === String(type).toLowerCase());
 export const finance = () => ({ ...DEFAULTS['pm.finance'], ...get('pm.finance') });
 export const links = () => ({ ...DEFAULTS['pm.links'], ...get('pm.links') });
+export const holidays = () => get('pm.holidays') || [];
+setHolidaySource(holidays);
+
+const BULAN = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+/**
+ * Baca teks libur (satu baris satu tanggal) → [{ date, name }].
+ * Format tanggal: 2027-01-01 · 01/01/2027 · 1 Januari 2027 (nama bulan boleh disingkat). Sisa baris = nama libur.
+ * Rentang "24-26 Desember 2027 Cuti Bersama" dipecah per hari.
+ */
+export function parseHolidays(text) {
+  const out = new Map();
+  const pad = (n) => String(n).padStart(2, '0');
+  const put = (y, m, d, name) => {
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== +y || dt.getMonth() !== m - 1 || dt.getDate() !== +d) return false;
+    out.set(`${y}-${pad(m)}-${pad(d)}`, name || 'Libur');
+    return true;
+  };
+  const bad = [];
+  String(text || '').split(/\r?\n/).forEach((raw) => {
+    const line = raw.trim().replace(/\s+/g, ' ');
+    if (!line) return;
+    let m;
+    const clean = (s) => s.replace(/^[\s:\-–|,]+/, '').trim();
+    if ((m = line.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(.*)$/))) return put(+m[1], +m[2], +m[3], clean(m[4])) || bad.push(raw);
+    if ((m = line.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(.*)$/))) return put(+m[3], +m[2], +m[1], clean(m[4])) || bad.push(raw);
+    if ((m = line.match(/^(?:\w+,\s*)?(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s+([a-zA-Z]+)\s+(\d{4})(.*)$/))) {
+      const mon = BULAN.findIndex((b) => b.startsWith(m[3].toLowerCase().slice(0, 3)));
+      if (mon < 0) return bad.push(raw);
+      const from = +m[1], to = m[2] ? +m[2] : from;
+      for (let d = from; d <= to; d++) put(+m[4], mon + 1, d, clean(m[5]));
+      return;
+    }
+    bad.push(raw);
+  });
+  return { list: [...out].map(([date, name]) => ({ date, name })).sort((a, b) => a.date.localeCompare(b.date)), bad };
+}
+/** Libur bertanggal tetap (pasti tiap tahun). Libur keagamaan & cuti bersama ikut SKB tiap tahun — isi manual. */
+export const fixedHolidays = (y) => [
+  { date: `${y}-01-01`, name: 'Tahun Baru Masehi' },
+  { date: `${y}-05-01`, name: 'Hari Buruh' },
+  { date: `${y}-06-01`, name: 'Hari Lahir Pancasila' },
+  { date: `${y}-08-17`, name: 'Hari Kemerdekaan RI' },
+  { date: `${y}-12-25`, name: 'Hari Raya Natal' },
+];
+
 export const workloadDefaults = () => ({ ...DEFAULTS['pm.workload'], ...get('pm.workload') });
 export const WORKLOAD_KINDS = [
   { key: 'step', label: 'Step SDLC (yang masuk workload)' },

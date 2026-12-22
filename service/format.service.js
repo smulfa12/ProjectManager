@@ -76,10 +76,33 @@ export function diffDays(a, b) {
 /** Selisih hari dari hari ini ke tanggal (negatif = sudah lewat). */
 export const daysUntil = (iso) => (iso ? diffDays(today(), iso) : null);
 
-/** Hari kerja berikutnya bila tanggal jatuh di Sabtu/Minggu. */
+/* ---------- Hari kerja & libur nasional ----------
+ * Daftar libur diatur di Setting → Master Data (pm.holidays); master.service mendaftarkan sumbernya. */
+let holidaySource = () => [];
+let holidayCache = { src: null, map: new Map() };
+export function setHolidaySource(fn) {
+  holidaySource = fn;
+  holidayCache = { src: null, map: new Map() };
+}
+/** Map tanggal (YYYY-MM-DD) → nama libur. */
+export function holidayMap() {
+  const src = holidaySource() || [];
+  if (holidayCache.src !== src) holidayCache = { src, map: new Map(src.filter((h) => h?.date).map((h) => [h.date, h.name || 'Libur'])) };
+  return holidayCache.map;
+}
+export const holidayName = (iso) => holidayMap().get(iso) || '';
+const isoOf = (d) => (typeof d === 'string' ? d : toISODate(d));
+/** Hari kerja = Senin–Jumat dan bukan libur nasional / cuti bersama. */
+export function isWorkday(d) {
+  const dt = typeof d === 'string' ? parseDate(d) : d;
+  const w = dt.getDay();
+  return w !== 0 && w !== 6 && !holidayMap().has(isoOf(dt));
+}
+
+/** Hari kerja berikutnya bila tanggal jatuh di Sabtu/Minggu/libur. */
 export function nextWorkday(iso) {
   let d = iso;
-  while ([0, 6].includes(parseDate(d).getDay())) d = addDays(d, 1);
+  for (let i = 0; i < 60 && !isWorkday(d); i++) d = addDays(d, 1);
   return d;
 }
 
@@ -88,18 +111,17 @@ export function addWorkdays(iso, n) {
   let d = nextWorkday(iso);
   for (let left = Math.max(1, Math.round(n)) - 1; left > 0; ) {
     d = addDays(d, 1);
-    if (![0, 6].includes(parseDate(d).getDay())) left--;
+    if (isWorkday(d)) left--;
   }
   return d;
 }
 
-/** Jumlah hari kerja (Senin–Jumat) dari a s/d b, inklusif. */
+/** Jumlah hari kerja (Senin–Jumat, di luar libur) dari a s/d b, inklusif. */
 export function workDays(a, b) {
   if (!a || !b || b < a) return 0;
   let n = 0;
   for (let d = parseDate(a), end = parseDate(b); d <= end; d.setDate(d.getDate() + 1)) {
-    const w = d.getDay();
-    if (w !== 0 && w !== 6) n++;
+    if (isWorkday(d)) n++;
   }
   return n;
 }

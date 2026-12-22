@@ -4,7 +4,7 @@
  * timelineImage({ title, subtitle, rows: [{ label, sub, planStart, planEnd, actualStart, actualEnd, progress, status, tone }] })
  *   → Promise<Blob> (image/png)
  */
-import { today, addDays, diffDays, parseDate, dateLabel, monthShort } from '../../service/format.service.js';
+import { today, addDays, diffDays, parseDate, dateLabel, monthShort, isWorkday } from '../../service/format.service.js';
 
 const TONE = { gray: '#94a3b8', teal: '#14b8a6', blue: '#3b82f6', purple: '#8b5cf6', green: '#22c55e', amber: '#f59e0b', red: '#ef4444' };
 const C = { text: '#1e1b4b', muted: '#64748b', line: '#e2e8f0', head: '#f1f5f9', weekend: '#f1f5f9', plan: '#e0e7ff', planLine: '#4f46e5', today: '#ef4444', bg: '#ffffff' };
@@ -84,7 +84,7 @@ export function timelineImage({ title = '', subtitle = '', rows = [] }) {
     const d = addDays(from, i);
     const dt = parseDate(d);
     const x = x0 + i * dayW;
-    if (!weekly && [0, 6].includes(dt.getDay())) {
+    if (!weekly && !isWorkday(d)) {
       ctx.fillStyle = C.weekend;
       ctx.fillRect(x, bodyTop, dayW, bodyH);
     }

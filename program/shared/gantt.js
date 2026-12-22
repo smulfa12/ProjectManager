@@ -9,7 +9,7 @@
 import * as master from '../../service/master.service.js';
 import { onHold } from '../../service/activity.service.js';
 import { esc } from '../../service/ui.service.js';
-import { today, addDays, diffDays, parseDate, dateLabel, monthShort } from '../../service/format.service.js';
+import { today, addDays, diffDays, parseDate, dateLabel, monthShort, isWorkday, holidayName } from '../../service/format.service.js';
 
 const ZOOM = { day: 30, week: 12, month: 4 };
 
@@ -32,8 +32,9 @@ function header(from, days, w) {
     const key = iso.slice(0, 7);
     if (!months.length || months[months.length - 1].key !== key) months.push({ key, label: `${monthShort(d.getMonth())} ${d.getFullYear()}`, start: i, len: 0 });
     months[months.length - 1].len++;
-    const weekend = d.getDay() === 0 || d.getDay() === 6;
-    if (w >= 20) dayCells.push(`<div class="gantt__day ${weekend ? 'is-weekend' : ''} ${iso === today() ? 'is-today' : ''}" style="left:${i * w}px;width:${w}px">${d.getDate()}</div>`);
+    const weekend = !isWorkday(iso);
+    const hol = holidayName(iso);
+    if (w >= 20) dayCells.push(`<div class="gantt__day ${weekend ? 'is-weekend' : ''} ${hol ? 'is-holiday' : ''} ${iso === today() ? 'is-today' : ''}" style="left:${i * w}px;width:${w}px"${hol ? ` title="${hol.replace(/"/g, '&quot;')}"` : ''}>${d.getDate()}</div>`);
     else if (d.getDay() === 1) dayCells.push(`<div class="gantt__day" style="left:${i * w}px;width:${w * 7}px">${d.getDate()}</div>`);
   }
   return `
@@ -45,8 +46,7 @@ function weekendShade(from, days, w) {
   if (w < 20) return '';
   const out = [];
   for (let i = 0; i < days; i++) {
-    const g = parseDate(addDays(from, i)).getDay();
-    if (g === 0 || g === 6) out.push(`<span style="left:${i * w}px;width:${w}px"></span>`);
+    if (!isWorkday(addDays(from, i))) out.push(`<span style="left:${i * w}px;width:${w}px"></span>`);
   }
   return `<div class="gantt__shade">${out.join('')}</div>`;
 }
