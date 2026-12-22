@@ -14,6 +14,7 @@ import * as master from '../../service/master.service.js';
 import { pageHeader, options, toast, esc, openModal, tabs, bindTabs } from '../../service/ui.service.js';
 import { renderActivityReport } from '../activity-report/activity-report.js';
 import { number, periodRange } from '../../service/format.service.js';
+import * as store from '../../service/store.service.js';
 
 const KEY = 'pm.report';
 const COLS_KEY = (kind) => `pm.report.cols.${kind}`;
@@ -234,6 +235,7 @@ function renderExcel(el) {
         btn.textContent = 'Membuat file…';
         try {
           const kind = btn.dataset.dl;
+          await store.ensureFull('history', f.from || '');
           if (kind === 'live' && !liveSel.size) throw new Error('Pilih minimal satu status (Live / Closed)');
           const res =
             kind === 'progress' ? await report.progressReport({ ...f }, loadChoice(kind))
@@ -292,6 +294,7 @@ function renderExcel(el) {
       btn.disabled = true;
       btn.textContent = 'Membuat file…';
       try {
+        await store.ensureFull('history', f.from || '');
         const t = await ppt.getTemplate();
         const data = t ? t.data : await (await fetch('style/assets/contoh-template-laporan.pptx')).arrayBuffer();
         const res = await ppt.render(data, ppt.buildData({ ...f }, [...liveSel], { recentMonths: f.pptRecent === false ? 0 : 1 }), { maxRows: Number(f.pptRows) || 10, breakdown: f.pptBreakdown !== false, skipEmpty: f.pptSkipEmpty !== false });

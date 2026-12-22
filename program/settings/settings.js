@@ -7,15 +7,19 @@ import * as master from '../../service/master.service.js';
 import * as store from '../../service/store.service.js';
 import * as auth from '../../service/auth.service.js';
 import { loadDemo } from '../../service/demo.service.js';
-import { esc, pageHeader, tabs, bindTabs, attempt, confirmDialog } from '../../service/ui.service.js';
+import { esc, pageHeader, tabs, bindTabs, attempt, confirmDialog, toast, badge, emptyState } from '../../service/ui.service.js';
+import { number, dateTimeLabel } from '../../service/format.service.js';
 import { renderUsers } from './settings-users.js';
 import { renderMaster } from './settings-master.js';
+import * as backup from '../../service/backup.service.js';
+import * as dbcheck from '../../service/dbcheck.service.js';
 
 const TABS = [
   ['users', '👥 User & Client'],
   ['master', '🗂️ Master Data'],
   ['reminder', '⏰ Reminder Email'],
-  ['data', '💾 Data & Koneksi'],
+  ['data', '💾 Data & Backup'],
+  ['database', '🩺 Database'],
 ];
 
 /** Jam WIB "07:30" → cron UTC hari kerja "30 0 * * 1-5". */
@@ -79,6 +83,26 @@ function renderData(el, refresh) {
         <div class="form-actions"><button class="btn btn--ghost btn--sm" data-reload>↻ Muat ulang data</button></div>
       </section>
       <section class="card">
+        <div class="card__head"><h3>💾 Backup data</h3></div>
+        <p class="small">Unduh salinan <b>seluruh</b> data (semua tabel, termasuk history lama & Versioning Object) beserta pengaturan. Simpan file backup di tempat aman (mis. OneDrive / SharePoint tim), disarankan seminggu sekali.</p>
+        <p class="small muted" data-last>${(() => {
+          const l = backup.last();
+          if (!l) return '⚠️ Belum pernah backup.';
+          const days = Math.floor((Date.now() - new Date(l.at)) / 86400000);
+          return `${days > 7 ? '⚠️ ' : '✅ '}Backup terakhir: ${esc(dateTimeLabel(l.at))} (${days} hari lalu) oleh ${esc(l.by || '-')} · ${number(l.rows || 0)} baris · ${l.kind === 'excel' ? 'Excel' : 'JSON'}`;
+        })()}</p>
+        <div class="form-actions">
+          <span class="muted small mr-auto" data-progress></span>
+          <button class="btn btn--ghost btn--sm" data-backup="excel">⬇ Excel (arsip)</button>
+          <button class="btn btn--primary btn--sm" data-backup="json">⬇ Backup JSON</button>
+        </div>
+        ${auth.isAdmin() ? `<hr />
+        <h4>♻️ Pulihkan dari backup (admin)</h4>
+        <p class="small muted">Pilih file backup JSON. Data di file ditulis ulang sesuai ID; data yang tidak ada di file <b>tidak dihapus</b>.</p>
+        <div class="row gap-sm"><input type="file" accept=".json,application/json" class="input input--sm" data-restore-file /></div>
+        <div data-restore-preview></div>` : ''}
+      </section>
+      <section class="card">
         <div class="card__head"><h3>🧪 Data contoh</h3></div>
         <p class="small">Isi 3 client, 5 user, 8 project & 15 activity contoh untuk mencoba semua menu.${cloud ? ' Data akan disimpan ke database Supabase.' : ''}</p>
         <div class="form-actions">
@@ -87,6 +111,42 @@ function renderData(el, refresh) {
         </div>
       </section>
     </div>`;
+  const prog = el.querySelector('[data-progress]');
+  el.querySelectorAll('[data-backup]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      const fn = b.dataset.backup === 'excel' ? backup.downloadExcel : backup.downloadJson;
+      const counts = await attempt(() => fn((t) => (prog.textContent = `Mengambil ${t}…`)));
+      prog.textContent = '';
+      b.disabled = false;
+      if (counts) {
+        toast(`Backup diunduh: ${number(Object.values(counts).reduce((s, n) => s + n, 0))} baris`);
+        refresh();
+      }
+    })
+  );
+  el.querySelector('[data-restore-file]')?.addEventListener('change', async (e) => {
+    const box = el.querySelector('[data-restore-preview]');
+    const file = e.target.files[0];
+    if (!file) return (box.innerHTML = '');
+    const data = await attempt(() => backup.readFile(file));
+    if (!data) return (box.innerHTML = '');
+    const keys = Object.keys(data.tables).filter((k) => (data.tables[k] || []).length);
+    box.innerHTML = `
+      <p class="small">Backup <b>${esc(dateTimeLabel(data.createdAt))}</b> oleh ${esc(data.by || '-')} (versi ${esc(data.version || '-')}). Pilih yang dipulihkan:</p>
+      <div class="chips">${keys.map((k) => `<label class="chip"><input type="checkbox" data-rk="${esc(k)}" checked /> ${esc(backup.labelOf(k))} <small>${number(data.tables[k].length)}</small></label>`).join('')}
+        <label class="chip"><input type="checkbox" data-rset checked /> Pengaturan <small>${number(Object.keys(data.settings || {}).length)}</small></label></div>
+      <div class="form-actions"><button class="btn btn--danger-ghost btn--sm" data-restore>♻️ Pulihkan</button></div>`;
+    box.querySelector('[data-restore]').onclick = async () => {
+      const sel = [...box.querySelectorAll('[data-rk]:checked')].map((x) => x.dataset.rk);
+      if (!(await confirmDialog(`Pulihkan ${sel.length} tabel dari backup ${dateTimeLabel(data.createdAt)}? Data dengan ID yang sama akan ditimpa isi backup.`, { okText: 'Pulihkan', danger: true }))) return;
+      const res = await attempt(() => backup.restore(data, { keys: sel, settings: box.querySelector('[data-rset]').checked, onProgress: (t, n) => (box.querySelector('[data-restore]').textContent = `Memulihkan ${t} (${n})…`) }));
+      if (res) {
+        toast(`Dipulihkan: ${Object.entries(res).map(([k, n]) => `${backup.labelOf(k)} ${n}`).join(', ') || 'pengaturan'}`);
+        refresh();
+      }
+    };
+  });
   el.querySelector('[data-reload]').onclick = async () => {
     await attempt(() => auth.reload(), 'Data dimuat ulang');
     refresh();
@@ -101,6 +161,30 @@ function renderData(el, refresh) {
     store.resetLocal();
     refresh();
   });
+}
+
+/** Tab Database: migrasi mana yang sudah / belum dijalankan. */
+async function renderDatabase(el) {
+  el.innerHTML = '<section class="card"><p class="muted">⏳ Mengecek database…</p></section>';
+  const rows = await dbcheck.checkAll().catch((err) => {
+    el.innerHTML = `<section class="card">${emptyState('⚠️', 'Gagal mengecek database', esc(err.message))}</section>`;
+    return null;
+  });
+  if (!rows) return;
+  const miss = rows.filter((r) => r.ok === false);
+  el.innerHTML = `
+    <section class="card">
+      <div class="card__head"><h3>🩺 Status migrasi database</h3><button class="btn btn--ghost btn--sm" data-recheck>↻ Cek ulang</button></div>
+      <p class="small">${miss.length ? `⚠️ <b>${miss.length} migrasi belum dijalankan</b>: ${miss.map((r) => r.no).join(', ')}. Jalankan file-nya berurutan di Supabase → SQL Editor → New query → paste → Run.` : '✅ Semua migrasi sudah dijalankan.'}</p>
+      <div class="table-wrap"><table class="table table--compact">
+        <thead><tr><th>No</th><th>Migrasi</th><th>File</th><th>Status</th></tr></thead>
+        <tbody>${rows
+          .map((r) => `<tr><td>${esc(r.no)}</td><td>${esc(r.label)}${r.detail ? `<br /><small class="muted">${esc(r.detail)}</small>` : ''}</td><td class="small mono">${esc(dbcheck.fileOf(r.no))}</td><td>${r.ok ? badge('Sudah', 'green') : r.ok === false ? badge('Belum dijalankan', 'red') : badge('Tidak bisa dicek', 'gray')}</td></tr>`)
+          .join('')}</tbody>
+      </table></div>
+      <p class="muted small">Migrasi 001–004, 006, 009, 010 adalah dasar / data dan tidak dicek di sini. Mode lokal selalu dianggap lengkap.</p>
+    </section>`;
+  el.querySelector('[data-recheck]').onclick = () => renderDatabase(el);
 }
 
 export default {
@@ -120,6 +204,7 @@ export default {
       if (t === 'master') renderMaster(body);
       if (t === 'reminder') renderReminder(body);
       if (t === 'data') renderData(body, () => show('data'));
+      if (t === 'database') renderDatabase(body);
     };
     bindTabs(el, show);
     show(tab);

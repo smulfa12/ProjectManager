@@ -11,6 +11,8 @@ import { navigate } from '../service/router.service.js';
 import { APP_VERSION } from '../service/version.service.js';
 import * as inapp from '../service/inapp-reminder.service.js';
 import { openReminderPopup } from './shared/reminder-popup.js';
+import * as dbcheck from '../service/dbcheck.service.js';
+import * as backup from '../service/backup.service.js';
 
 export const MENU = [
   { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard Workload', group: 'Utama' },
@@ -122,6 +124,21 @@ export function highlightNav(path) {
   renderViewAs();
   autoReminder(path);
   leaveNotice(path);
+  adminNotice(path);
+}
+
+/** Admin: sekali per sesi — migrasi database belum dijalankan & backup lebih dari 7 hari. */
+let adminChecked = false;
+function adminNotice(path) {
+  if (adminChecked || path === '/login' || !auth.currentUser() || !auth.isAdmin() || auth.viewAsMember() || store.mode() !== 'cloud') return;
+  adminChecked = true;
+  setTimeout(async () => {
+    const miss = await dbcheck.pending().catch(() => []);
+    if (miss.length) return toast(`🩺 ${miss.length} migrasi database belum dijalankan (${miss.join(', ')}) — lihat Setting → Database`, 'error');
+    const l = backup.last();
+    const days = l ? Math.floor((Date.now() - new Date(l.at)) / 86400000) : Infinity;
+    if (days > 7) toast(`💾 ${l ? `Backup terakhir ${days} hari lalu` : 'Belum pernah backup data'} — Setting → Data & Backup`);
+  }, 6500);
 }
 
 /** Notifikasi cuti baru rekan terkait (satu tim / client / project), sekali per cuti per browser. */

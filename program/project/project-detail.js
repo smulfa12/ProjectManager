@@ -18,6 +18,7 @@ import * as auth from '../../service/auth.service.js';
 import { openActivityForm } from '../activity/activity-form.js';
 import { ganttChart, autoRange } from '../shared/gantt.js';
 import * as holdSvc from '../../service/hold.service.js';
+import * as store from '../../service/store.service.js';
 import { timelineImage } from '../shared/timeline-image.js';
 
 const TABS = [
@@ -690,11 +691,16 @@ function tabHistory(el, p, redraw) {
 export default {
   path: '/project/detail',
   title: 'Detail Project',
-  render(el, params) {
-    const p = projects.get(params.id);
+  async render(el, params) {
+    let p = projects.get(params.id);
     if (!p || !projects.list().some((x) => x.id === p.id)) {
       el.innerHTML = pageHeader({ title: 'Project tidak ditemukan', back: '#/project' }) + emptyState('📁', 'Project tidak ditemukan atau Anda tidak punya akses');
       return;
+    }
+    // history lebih lama dari yang dimuat saat login → ambil history project ini
+    if (store.loadedSince('history')) {
+      await store.ensureWhere('history', { projectId: p.id }).catch((err) => console.warn('Gagal memuat history project', err));
+      p = projects.get(params.id) || p;
     }
     const tab = params.tab || 'data';
     const st = master.statusOf(p.status);

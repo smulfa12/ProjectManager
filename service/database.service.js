@@ -32,6 +32,8 @@ export const TABLES = {
   },
   history: {
     table: 'pm_project_history',
+    // data terus bertambah: saat login hanya N bulan terakhir; sisanya diambil saat dibutuhkan (store.ensureFull / ensureWhere)
+    recent: { column: 'createdAt', months: 12 },
     columns: ['id', 'projectId', 'action', 'changes', 'note', 'byEmail', 'createdAt', 'updatedAt'],
   },
   activities: {
@@ -69,6 +71,7 @@ export const TABLES = {
   },
   reminderLogs: {
     table: 'pm_reminder_logs',
+    recent: { column: 'createdAt', months: 3 },
     columns: ['id', 'memberId', 'email', 'subject', 'status', 'detail', 'source', 'createdAt', 'updatedAt'],
   },
 };
@@ -207,11 +210,12 @@ export async function fetchField(key, id, field) {
  * Ambil semua baris tabel (opsional filter kolom = nilai, mis. { clientId }).
  * Halaman pertama sekaligus menghitung jumlah baris; halaman berikutnya diambil paralel.
  */
-export async function fetchTable(key, where = {}) {
+export async function fetchTable(key, where = {}, { since = '' } = {}) {
   const c = await client();
   const query = (opts) => {
     let q = c.from(TABLES[key].table).select('*', opts);
     Object.entries(where).forEach(([k, v]) => (q = q.eq(snake(k), v)));
+    if (since && TABLES[key].recent) q = q.gte(snake(TABLES[key].recent.column), since);
     return q.order('id');
   };
   // tanpa count (count exact + RLS bisa kena timeout di tabel besar): ambil 4 halaman paralel
