@@ -324,4 +324,8 @@ tr[data-open] { cursor: pointer; }
   .table--stack td[colspan]::before { display: none; }
   .table--stack tr:has(> td[colspan]) { background: var(--surface-2); padding: 6px 10px; }
   .table--stack .util { justify-content: flex-end; }
+  .table--stack td .input { width: auto; flex: 0 1 60%; min-width: 0; }
+  .table--stack td.actions { justify-content: flex-end; width: 100%; }
+  .table--stack td.nowrap { white-space: normal; }
+  .table--stack td.actions:not(:has(*)) { display: none; }
 }
