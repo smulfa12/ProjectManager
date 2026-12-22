@@ -341,3 +341,14 @@ tr.is-muted td b { font-weight: 500; }
   .kanban { grid-template-columns: repeat(4, 84vw); scroll-snap-type: x mandatory; gap: 10px; margin: 0 -12px; padding: 0 12px 8px; }
   .kcol { scroll-snap-align: start; min-height: 200px; }
 }
+
+/* ---------- Tren utilisasi (heatmap) ---------- */
+.heat { display: inline-block; min-width: 44px; padding: 2px 6px; border-radius: 6px; font-size: 12px; font-weight: 600; text-align: center; }
+.heat--zero { color: var(--muted); }
+.heat--low { background: var(--gray-bg); color: var(--gray); }
+.heat--mid { background: var(--blue-bg); color: var(--blue); }
+.heat--high { background: var(--green-bg); color: var(--green); }
+.heat--over { background: var(--red-bg); color: var(--red); }
+.heat.is-plan { opacity: 0.55; }
+.heat-table th.is-cur { color: var(--primary); }
+.heat-table td, .heat-table th { padding-left: 4px; padding-right: 4px; }

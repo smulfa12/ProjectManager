@@ -5,17 +5,47 @@
  */
 import * as trend from '../../service/trend.service.js';
 import * as clients from '../../service/client.service.js';
-import { esc, pageHeader, options, emptyState, statCard } from '../../service/ui.service.js';
+import { esc, pageHeader, options, emptyState, statCard, tabs, bindTabs } from '../../service/ui.service.js';
+import { renderUtil, renderSla, renderEstimate } from './trend-analytics.js';
 import { number, rupiah, rupiahShort, monthShort } from '../../service/format.service.js';
 import { barChart, bindChartClick, PALETTE } from '../shared/chart.js';
 
 const KEY = 'pm.trend';
+const TAB_KEY = 'pm.trend.tab';
 const MAINT_LABEL = 'Maintenance (kontrak)';
 
 export default {
   path: '/trend',
   title: 'History Trend',
-  render(el) {
+  render(root, params) {
+    const TABS = [
+      ['closed', '📦 Tiket Close'],
+      ['util', '🧑‍💻 Utilisasi Tim'],
+      ['sla', '⏱️ SLA PRL'],
+      ['estimate', '📐 Estimasi vs Realisasi'],
+    ];
+    let tab = params?.tab || sessionStorage.getItem(TAB_KEY) || 'closed';
+    if (!TABS.some(([k]) => k === tab)) tab = 'closed';
+    root.innerHTML = `
+      ${pageHeader({ title: 'History Trend', subtitle: 'Tiket close, utilisasi tim, SLA PRL & estimasi vs realisasi mandays', icon: '📈' })}
+      ${tabs(TABS, tab)}
+      <div data-tab-body></div>`;
+    const body = root.querySelector('[data-tab-body]');
+    const show = (t) => {
+      sessionStorage.setItem(TAB_KEY, t);
+      history.replaceState(null, '', `#/trend?tab=${t}`);
+      if (t === 'closed') renderClosed(body);
+      if (t === 'util') renderUtil(body);
+      if (t === 'sla') renderSla(body);
+      if (t === 'estimate') renderEstimate(body);
+    };
+    bindTabs(root, show);
+    show(tab);
+  },
+};
+
+function renderClosed(el) {
+  {
     let saved = {};
     try {
       saved = JSON.parse(sessionStorage.getItem(KEY)) || {};
@@ -30,7 +60,6 @@ export default {
     if (!state.series.length) state.series = allTypes.slice(0, 2);
 
     el.innerHTML = `
-      ${pageHeader({ title: 'History Trend', subtitle: 'Pergerakan tiket close dari tahun ke tahun — CR, maintenance (PRL) & kontrak maintenance', icon: '📈' })}
       <div class="toolbar">
         <div class="chips" data-metric></div>
         <div class="toolbar__right">
@@ -133,5 +162,5 @@ export default {
 
     el.querySelector('[data-client]').addEventListener('change', (e) => ((state.clientId = e.target.value), draw()));
     draw();
-  },
-};
+  }
+}
