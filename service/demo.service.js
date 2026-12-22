@@ -19,7 +19,7 @@ export async function loadDemo() {
   ];
   const members = [
     row('m1', { name: 'Andi Pratama', email: 'andi@contoh.com', team: 'Developer', position: 'Senior Developer', role: 'pm', clientIds: ['c1', 'c2'], dailyHours: 8, reminder: true, active: true }),
-    row('m2', { name: 'Budi Santoso', email: 'budi@contoh.com', team: 'Developer', position: 'Developer', role: 'member', clientIds: ['c1'], dailyHours: 8, reminder: true, active: true }),
+    row('m2', { name: 'Budi Santoso', email: 'lokal@demo', team: 'Developer', position: 'Developer', role: 'member', clientIds: ['c1'], dailyHours: 8, reminder: true, active: true }),
     row('m3', { name: 'Citra Lestari', email: 'citra@contoh.com', team: 'QA', position: 'QA Engineer', role: 'member', clientIds: ['c1', 'c3'], dailyHours: 8, reminder: true, active: true }),
     row('m4', { name: 'Dimas Saputra', email: 'dimas@contoh.com', team: 'Business Analyst', position: 'BA', role: 'member', clientIds: ['c2', 'c3'], dailyHours: 8, reminder: true, active: true }),
     row('m5', { name: 'Eka Wulandari', email: 'eka@contoh.com', team: 'Support', position: 'Support Engineer', role: 'member', clientIds: ['c1', 'c2', 'c3'], dailyHours: 8, reminder: true, active: true }),
@@ -44,14 +44,14 @@ export async function loadDemo() {
   ];
   const A = (id, o) => row(id, { description: '', actualStart: '', actualEnd: '', planHours: 0, progress: 0, status: 'todo', priority: 'medium', ...o });
   const activities = [
-    A('a1', { projectId: 'p1', memberId: 'm1', title: 'Desain API BI-FAST', planStart: d(-30), planEnd: d(-20), actualStart: d(-30), actualEnd: d(-19), status: 'done', progress: 100, planHours: 56 }),
+    A('a1', { projectId: 'p1', memberId: 'm2', title: 'Desain API BI-FAST', planStart: d(-30), planEnd: d(-20), actualStart: d(-30), actualEnd: d(-19), status: 'done', progress: 100, planHours: 56 }),
     A('a2', { projectId: 'p1', memberId: 'm2', title: 'Develop layar transfer', planStart: d(-18), planEnd: d(-1), actualStart: d(-17), status: 'progress', progress: 70, planHours: 80, priority: 'high' }),
-    A('a3', { projectId: 'p1', memberId: 'm1', title: 'Integrasi switching', planStart: d(-5), planEnd: d(4), actualStart: d(-4), status: 'progress', progress: 40, planHours: 56, priority: 'high' }),
+    A('a3', { projectId: 'p1', memberId: 'm2', title: 'Integrasi switching', planStart: d(-5), planEnd: d(4), actualStart: d(-4), status: 'progress', progress: 40, planHours: 56, priority: 'high' }),
     A('a4', { projectId: 'p1', memberId: 'm3', title: 'SIT transfer BI-FAST', planStart: d(3), planEnd: d(9), planHours: 40 }),
     A('a5', { projectId: 'p2', memberId: 'm2', title: 'Fix query laporan teller', planStart: d(-10), planEnd: d(-7), actualStart: d(-10), actualEnd: d(-6), status: 'done', progress: 100, planHours: 16 }),
     A('a6', { projectId: 'p2', memberId: 'm3', title: 'Dampingi UAT laporan', planStart: d(-3), planEnd: d(0), actualStart: d(-2), status: 'review', progress: 80, planHours: 8 }),
     A('a7', { projectId: 'p4', memberId: 'm4', title: 'Analisa kebutuhan QRIS', planStart: d(-50), planEnd: d(-35), actualStart: d(-50), actualEnd: d(-33), status: 'done', progress: 100, planHours: 80 }),
-    A('a8', { projectId: 'p4', memberId: 'm1', title: 'Develop modul QRIS', planStart: d(-30), planEnd: d(12), actualStart: d(-28), status: 'progress', progress: 55, planHours: 160, priority: 'high' }),
+    A('a8', { projectId: 'p4', memberId: 'm2', title: 'Develop modul QRIS', planStart: d(-30), planEnd: d(12), actualStart: d(-28), status: 'progress', progress: 55, planHours: 160, priority: 'high' }),
     A('a9', { projectId: 'p4', memberId: 'm5', title: 'Setup server & sertifikat', planStart: d(-8), planEnd: d(-2), actualStart: d(-7), status: 'progress', progress: 50, planHours: 24, priority: 'high' }),
     A('a10', { projectId: 'p4', memberId: 'm4', title: 'Siapkan skenario UAT QRIS', planStart: d(5), planEnd: d(15), planHours: 40 }),
     A('a11', { projectId: 'p5', memberId: 'm4', title: 'Dokumen spesifikasi limit', planStart: d(-2), planEnd: d(6), actualStart: d(-1), status: 'progress', progress: 20, planHours: 24 }),
@@ -103,6 +103,13 @@ export async function loadDemo() {
   await store.bulkAdd('leaves', [
     row('lv1', { memberId: 'm2', fromDate: t, toDate: d(1), type: 'Cuti', halfDay: false, backupId: 'm1', note: 'Urgent via WA', byEmail: 'demo' }),
     row('lv2', { memberId: 'm3', fromDate: d(4), toDate: d(4), type: 'Izin', halfDay: true, backupId: '', note: '', byEmail: 'demo' }),
+  ]);
+  // to-do pribadi user demo (lokal@demo = Budi Santoso)
+  await store.bulkAdd('todos', [
+    row('td1', { memberId: 'm2', title: 'Kirim draft BAST ke bank', dueDate: d(-1), projectId: 'p2', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td2', { memberId: 'm2', title: 'Minta akses VPN untuk Citra', dueDate: t, projectId: '', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td3', { memberId: 'm2', title: 'Siapkan bahan weekly meeting', dueDate: '', projectId: '', pinned: true, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td4', { memberId: 'm2', title: 'Update timeline project', dueDate: d(-3), projectId: '', pinned: false, doneAt: new Date(Date.now() - 2 * 864e5).toISOString(), activityId: '', fuKey: '', snoozeUntil: '' }),
   ]);
   // batas SLA & timeline otomatis untuk PRL contoh
   for (const p of projects.filter((x) => x.priority)) {

@@ -22,7 +22,7 @@ export const needsLogin = () => store.mode() === 'cloud' && !user;
 export const currentUser = () => user;
 
 /** Data member milik user yang benar-benar login (berdasarkan email). */
-function realMember() {
+export function realMember() {
   if (!user) return null;
   const email = user.email.toLowerCase();
   return store.find('members', (m) => (m.email || '').toLowerCase() === email) || null;

@@ -3,6 +3,7 @@
  * Satu kalender bulanan: libur nasional, cuti tim, hold project, target project & jadwal UAT.
  * Klik item untuk membuka detail project / menu Cuti Tim.
  */
+import * as todos from '../../service/todo.service.js';
 import * as store from '../../service/store.service.js';
 import * as projects from '../../service/project.service.js';
 import * as activities from '../../service/activity.service.js';
@@ -106,13 +107,16 @@ function extrasOn(d, f) {
   const att = store
     .all('attention')
     .filter((x) => x.dueDate === d && x.status !== 'Done' && auth.canClient(x.clientId) && (!f.clientId || x.clientId === f.clientId));
-  return { due, att };
+  // to-do pribadi user login (hanya bila tidak memfilter member lain)
+  const me = auth.realMember();
+  const todo = !f.memberId || f.memberId === me?.id ? todos.dueOn(d).concat(d === today() ? todos.overdue() : []) : [];
+  return { due, att, todo };
 }
 
 /** Isi daftar satu tanggal (popup & tampilan harian). */
 function dayDetail(d, evs, f) {
   const items = itemsOn(evs, d);
-  const { due, att } = extrasOn(d, f);
+  const { due, att, todo } = extrasOn(d, f);
   const hol = holidayName(d);
   const t = today();
   const when = d === t ? 'Hari ini' : d < t ? `${Math.round((parseDate(t) - parseDate(d)) / 86400000)} hari lalu` : `${Math.round((parseDate(d) - parseDate(t)) / 86400000)} hari lagi`;
@@ -141,10 +145,18 @@ function dayDetail(d, evs, f) {
         .map((x) => `<li class="cal-list__item cal-list__item--att"><div><b>${esc(x.title)}</b><small>${esc(store.get('clients', x.clientId)?.code || '')} · ${esc(x.status)}${x.pic ? ` · PIC ${esc(x.pic)}` : ''}</small></div><button type="button" class="btn btn--ghost btn--sm" data-go="/attention">Buka</button></li>`)
         .join('')}</ul>`
     : '';
-  const empty = !items.length && !due.length && !att.length;
+  const todoHtml = todo.length
+    ? `<h4 class="cal-list__head">☑️ To-do saya <span class="muted">${todo.length}</span></h4><ul class="cal-list">${todo
+        .map((x) => {
+          const p = x.projectId ? store.get('projects', x.projectId) : null;
+          return `<li class="cal-list__item cal-list__item--todo ${x.dueDate < t ? 'is-late' : ''}"><div><b>${esc(x.title)}</b><small>${p ? esc(p.jiraNo || p.code) + ' · ' : ''}${x.dueDate < t ? '<span class="text-red">terlambat</span>' : 'pribadi'}</small></div><button type="button" class="btn btn--ghost btn--sm" data-go="/">Buka</button></li>`;
+        })
+        .join('')}</ul>`
+    : '';
+  const empty = !items.length && !due.length && !att.length && !todo.length;
   return `
     <p class="cal-detail__meta">${esc(when)}${!isWorkday(d) ? ` · <b class="text-red">${hol ? `Libur: ${esc(hol)}` : 'Akhir pekan'}</b>` : ''}</p>
-    ${empty ? '<p class="muted">Tidak ada jadwal di tanggal ini.</p>' : sections + dueHtml + attHtml}`;
+    ${empty ? '<p class="muted">Tidak ada jadwal di tanggal ini.</p>' : sections + todoHtml + dueHtml + attHtml}`;
 }
 
 function openDay(d, evs, f) {
@@ -156,7 +168,7 @@ const evButton = (e) => `<button type="button" class="cal__ev cal__ev--${e.kind}
 
 export default {
   path: '/calendar',
-  watch: ['leaves', 'projects', 'activities', 'members', 'clients', 'attention', 'settings'],
+  watch: ['leaves', 'projects', 'activities', 'members', 'clients', 'attention', 'todos', 'settings'],
   title: 'Kalender Tim',
   render(el, params) {
     let saved = {};

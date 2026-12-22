@@ -4,6 +4,7 @@
 import * as inapp from '../../service/inapp-reminder.service.js';
 import * as store from '../../service/store.service.js';
 import * as activities from '../../service/activity.service.js';
+import * as todos from '../../service/todo.service.js';
 import * as reminder from '../../service/reminder.service.js';
 import { esc, openModal, toast } from '../../service/ui.service.js';
 import { dateLabel, number } from '../../service/format.service.js';
@@ -36,6 +37,10 @@ export function openReminderPopup({ onChange } = {}) {
       ${list('🎯 Target hari ini', 'blue', r.today)}
       ${list('⏰ Terlambat', 'red', r.overdue)}
       ${list('🔄 Sedang dikerjakan', 'amber', r.progress)}
+      ${(() => {
+        const td = todos.overdue().concat(todos.dueOn(r.date));
+        return td.length ? `<div class="rem-list"><div class="rem-list__head tone-purple">☑️ To-do saya <b>${td.length}</b></div><ul>${td.map((t) => `<li><span>${esc(t.title)}</span><small class="muted">${t.dueDate < r.date ? `<span class="text-red">terlambat · ${dateLabel(t.dueDate)}</span>` : 'hari ini'}</small></li>`).join('')}</ul></div>` : '';
+      })()}
       ${r.leaves?.length ? `<div class="rem-list"><div class="rem-list__head tone-teal">🌴 Rekan terkait cuti (7 hari ke depan) <b>${r.leaves.length}</b></div><ul>${r.leaves.map((l) => `<li><span>${esc(reminder.leaveLine(l))}</span>${l.note ? `<small class="muted">${esc(l.note)}</small>` : ''}</li>`).join('')}</ul></div>` : ''}
       <p class="muted small">Mohon update progress & realisasi activity hari ini.</p>
       <div class="form-actions">

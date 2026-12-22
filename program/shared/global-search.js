@@ -7,6 +7,8 @@ import * as store from '../../service/store.service.js';
 import * as projects from '../../service/project.service.js';
 import * as auth from '../../service/auth.service.js';
 import * as master from '../../service/master.service.js';
+import * as todos from '../../service/todo.service.js';
+import { dateLabel } from '../../service/format.service.js';
 import { esc, badge } from '../../service/ui.service.js';
 import { navigate } from '../../service/router.service.js';
 
@@ -62,10 +64,13 @@ export function search(q, menu = []) {
   store.all('attention').filter((x) => auth.canClient(x.clientId)).forEach((x) =>
     add('Need Attention', { icon: '⚠️', title: x.title, sub: [client(x.clientId)?.code, x.status].filter(Boolean).join(' · '), href: '/attention', closed: x.status === 'Done' }, [x.title], `${x.title} ${x.detail || ''} ${x.action || ''}`)
   );
+  todos.list().forEach((t) =>
+    add('To-do', { icon: '☑️', title: t.title, sub: [t.dueDate ? dateLabel(t.dueDate) : '', todos.isDone(t) ? 'Selesai' : 'To-do saya'].filter(Boolean).join(' · '), href: '/', closed: todos.isDone(t) }, [t.title], t.title)
+  );
   menu.filter((m) => !m.admin || auth.isAdmin()).forEach((m) => add('Menu', { icon: m.icon, title: m.label, sub: 'Menu', href: m.path }, [m.label, ...(m.alias || [])], [m.label, ...(m.alias || [])].join(' ')));
 
-  const LIMIT = { Project: 8, Client: 4, Member: 4, Activity: 5, 'Need Attention': 4, Menu: 4 };
-  const ORDER = ['Menu', 'Project', 'Client', 'Member', 'Activity', 'Need Attention'];
+  const LIMIT = { Project: 8, Client: 4, Member: 4, Activity: 5, 'Need Attention': 4, 'To-do': 4, Menu: 4 };
+  const ORDER = ['Menu', 'Project', 'Client', 'Member', 'Activity', 'To-do', 'Need Attention'];
   // per grup: skor tertinggi dulu, yang masih aktif sebelum yang selesai
   const groups = ORDER.map((g) => out.filter((r) => r.group === g).sort((a, b) => b.score - a.score || Number(a.closed || 0) - Number(b.closed || 0)).slice(0, LIMIT[g]));
   // grup dengan kecocokan persis naik ke atas

@@ -419,3 +419,42 @@ tr.is-muted td b { font-weight: 500; }
   .toolbar-row .seg { display: flex; overflow-x: auto; max-width: 100%; }
   .toolbar-row .seg__btn { flex: none; }
 }
+
+/* ---------- Fokus Saya (to-do pribadi + follow up) ---------- */
+.focus { border-left: 4px solid var(--primary); }
+.focus__tabs { margin: 4px 0 8px; }
+.tab__count { font-size: 11px; background: var(--gray-bg); border-radius: 99px; padding: 1px 7px; margin-left: 3px; }
+.tab--on .tab__count { background: var(--primary-soft); }
+.todo-add { display: flex; gap: 8px; margin: 6px 0 2px; }
+.todo-add .input { flex: 1; min-width: 0; }
+.todo-hint { margin: 4px 2px 6px; min-height: 20px; }
+.todo-grp { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 2px 2px; }
+.todo-grp.text-red { color: var(--red); }
+.todo-list { list-style: none; margin: 0; padding: 0; }
+.todo, .fu-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--line); background: var(--surface); transition: transform .12s; touch-action: pan-y; }
+.todo-list li:first-child { border-top: 0; }
+.todo__ck { all: unset; cursor: pointer; flex: none; width: 18px; height: 18px; margin-top: 1px; border: 2px solid var(--muted); border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; }
+.todo__ck:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.todo--done .todo__ck { background: var(--green); border-color: var(--green); }
+.todo__text { flex: 1; min-width: 0; font-size: 14px; }
+.todo__text > span { overflow-wrap: anywhere; }
+.todo__text small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.todo__text small .badge { margin: 0 2px 2px 0; }
+.todo--done .todo__text > span { color: var(--muted); text-decoration: line-through; }
+.todo--swipe { background: var(--green-bg, #dcfce7); }
+.todo__menu { position: relative; flex: none; }
+.todo-pop { position: absolute; right: 0; top: 30px; z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg, 0 10px 30px rgba(0,0,0,.15)); padding: 5px; width: 250px; display: flex; flex-direction: column; }
+.todo-pop button { all: unset; cursor: pointer; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; }
+.todo-pop button:hover, .todo-pop button:focus-visible { background: var(--primary-soft); }
+.fu-row .dot { margin-top: 6px; flex: none; }
+.fu-row__act { display: flex; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.todo-list--muted { opacity: .7; }
+.todo-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.todo-empty { margin: 10px 2px; }
+.cal-list__item--todo { border-left-color: var(--primary) !important; }
+@media (max-width: 720px) {
+  .fu-row { flex-wrap: wrap; }
+  .fu-row__act { width: 100%; justify-content: flex-start; padding-left: 20px; }
+  .todo-pop { width: min(250px, 80vw); }
+}
+.todo-hint code { white-space: nowrap; }
