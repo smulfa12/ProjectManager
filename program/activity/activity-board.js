@@ -9,7 +9,8 @@ import * as clients from '../../service/client.service.js';
 import * as members from '../../service/member.service.js';
 import * as master from '../../service/master.service.js';
 import * as auth from '../../service/auth.service.js';
-import { esc, pageHeader, tabs, bindTabs, options, emptyState, badge, progressBar, attempt, statCard } from '../../service/ui.service.js';
+import { seg } from '../shared/hub.js';
+import { esc, pageHeader, bindTabs, options, emptyState, badge, progressBar, attempt, statCard } from '../../service/ui.service.js';
 import { dateLabel, today, number } from '../../service/format.service.js';
 import { ganttChart, autoRange } from '../shared/gantt.js';
 import { kanbanBoard } from '../shared/kanban.js';
@@ -108,17 +109,17 @@ function table(items) {
 
 export default {
   path: '/activity',
-  title: 'Activity Member',
+  title: 'Activity',
   render(el, params) {
     const me = auth.currentMember();
     let view = params.view || sessionStorage.getItem(VIEW_KEY) || 'gantt';
     const f = { memberId: params.member || '', projectId: params.project || '', clientId: '', q: '', scope: 'open', groupBy: 'member', zoom: 'day', cat: params.cat || '' };
 
     el.innerHTML = `
-      ${pageHeader({ title: 'List Activity Member', subtitle: 'Timeline target vs realtime — Gantt chart & Kanban', icon: '🗓️', actions: '<button class="btn btn--primary" data-add>+ Activity</button>' })}
+      ${pageHeader({ title: 'Activity', subtitle: 'Timeline target vs realtime — Gantt chart & Kanban', icon: '🗓️', actions: '<button class="btn btn--primary" data-add>+ Activity</button>' })}
       <div data-stats></div>
       <div class="toolbar">
-        ${tabs([['gantt', '📊 Gantt Chart'], ['kanban', '🗂️ Kanban'], ['table', '📋 Tabel']], view)}
+        ${seg([['gantt', '📊 Gantt'], ['kanban', '🗂️ Kanban'], ['table', '📋 Tabel']], view)}
         <div class="toolbar__right">
           <input class="input input--sm input--search" data-q placeholder="Cari activity…" />
           <select class="input input--sm" data-f="memberId">${options(members.visible(), f.memberId, { valueKey: 'id', labelKey: 'name', empty: 'Semua member' })}</select>
@@ -190,7 +191,7 @@ export default {
       }
     }
 
-    bindTabs(el.querySelector('.tabs'), (t) => {
+    bindTabs(el.querySelector('.toolbar .seg'), (t) => {
       view = t;
       sessionStorage.setItem(VIEW_KEY, t);
       draw();

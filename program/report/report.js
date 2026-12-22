@@ -108,18 +108,18 @@ function openColumnPicker(kind, title, onDone) {
 }
 
 export default {
-  path: '/report',
+  path: '/report-old',
   title: 'Laporan',
   autoRefresh: false,
   render(el, params = {}) {
     const tab = params.tab === 'aktivitas' ? 'aktivitas' : 'excel';
     el.innerHTML = `
-      ${pageHeader({ title: 'Laporan', subtitle: 'Laporan Excel & laporan aktivitas per user', icon: '📑' })}
-      ${tabs([['excel', '📑 Laporan Excel'], ['aktivitas', '🧾 Laporan Aktivitas']], tab)}
+      ${params.embedded ? '' : pageHeader({ title: 'Laporan', subtitle: 'Laporan Excel & laporan aktivitas per user', icon: '📑' })}
+      ${params.embedded ? '' : tabs([['excel', '📑 Laporan Excel'], ['aktivitas', '🧾 Laporan Aktivitas']], tab)}
       <div data-tab-body></div>`;
     const box = el.querySelector('[data-tab-body]');
     const show = (t) => {
-      history.replaceState(null, '', `#/report${t === 'aktivitas' ? '?tab=aktivitas' : ''}`);
+      if (!params.embedded) history.replaceState(null, '', `#/report${t === 'aktivitas' ? '?tab=aktivitas' : ''}`);
       if (t === 'aktivitas') renderActivityReport(box, params);
       else renderExcel(box);
     };
@@ -331,7 +331,7 @@ function openKeys() {
         <li><b>Daftar / bullet</b> — satu paragraf berisi penanda list (di luar tabel), mis. <code>{{update.tanggal}} — {{update.jira}}: {{update.isi}}</code>, diulang per data.</li>
         <li><b>Breakdown per client</b> — ketik <code>{{per_client}}</code> di slide mana saja (mis. pojok slide). Saat filter <b>Semua client</b>, slide itu diulang untuk tiap client dan semua penanda di dalamnya berisi data client tersebut. Teks <code>{{per_client}}</code> hilang di hasil. Untuk tabel antar client pakai list <code>{{client.*}}</code>.</li>
         <li><b>Slide per status</b> — ketik <code>{{status=Under Development, SIT}}</code> di slide: tabel/daftar project, PRL & update di slide itu hanya tiket dengan status tersebut. Kata yang sama persis dengan nama status dipakai persis (<code>Live</code> = Live saja), selain itu semua status yang mengandung kata itu (<code>UAT</code> = UAT In Progress, Waiting UAT, …). Judul bisa pakai <code>{{status_filter}}</code> & <code>{{jumlah_prl}}</code>.<br><span class="muted">Status saat ini: ${master.statusNames().map((n) => `<code>${esc(n)}</code>`).join(' ')}</span></li>
-        <li><b>Logo client</b> — sisipkan gambar apa saja sebagai tempat logo, klik kanan → <i>Edit Alt Text</i> → isi <code>{{logo}}</code>. Gambar itu diganti logo client (di slide per client atau saat filter 1 client), ukurannya menyesuaikan kotak gambar. Client tanpa logo → gambar dihapus. Logo di-upload di Monitoring Client → Edit client.</li>
+        <li><b>Logo client</b> — sisipkan gambar apa saja sebagai tempat logo, klik kanan → <i>Edit Alt Text</i> → isi <code>{{logo}}</code>. Gambar itu diganti logo client (di slide per client atau saat filter 1 client), ukurannya menyesuaikan kotak gambar. Client tanpa logo → gambar dihapus. Logo di-upload di menu Client → Edit client.</li>
         <li>Satu baris tabel / paragraf hanya untuk satu list. Penanda yang salah ketik dibiarkan apa adanya, jadi mudah dicek.</li>
       </ul>
       <h4>Nilai tunggal</h4>

@@ -47,7 +47,7 @@ export function tabMembers(el, p, redraw) {
           <input class="input input--sm" data-note placeholder="Catatan (opsional, masuk History)" style="max-width:320px" />
           <button class="btn btn--primary" data-save>Simpan assignment</button>
         </div>
-        <p class="muted small">Pilihan member = user yang meng-handle client ${esc(clients.nameOf(p.clientId))} (atur di Setting → User & Client).</p>
+        <p class="muted small">Pilihan member = user yang meng-handle client ${esc(clients.nameOf(p.clientId))} (atur di Pengaturan → User & Akses).</p>
       </section>`;
 
     el.querySelectorAll('[data-k]').forEach((inp) =>

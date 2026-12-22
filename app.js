@@ -15,42 +15,19 @@ import { autoCombo } from './service/combo.service.js';
 
 // Login
 import login from './program/login.js';
-// 1. Dashboard Workload
 import dashboard from './program/dashboard/dashboard.js';
-// 2. Inquiry Project
-import inquiry from './program/inquiry/inquiry.js';
-// 3. List Project (Data Project, Timeline, Member Assignment, History)
-import projectList from './program/project/project-list.js';
 import projectDetail from './program/project/project-detail.js';
-// Weekly Meeting (isi history cepat)
 import meeting from './program/meeting/meeting.js';
-// 4. List Activity Member (Gantt & Kanban)
 import activityBoard from './program/activity/activity-board.js';
-// 5. Monitoring Client (price & free mandays)
 import clientMonitoring from './program/client/client-monitoring.js';
 import clientDetail from './program/client/client-detail.js';
-// Need Attention per client
 import attentionPage from './program/attention/attention.js';
 import objectPage from './program/object/object.js';
-import leavePage from './program/leave/leave.js';
-import calendarPage from './program/calendar/calendar.js';
-// Setting SLA per client (PRL)
-import slaSetting from './program/sla/sla-setting.js';
-// Setting SDLC (step CR & PRL)
-import sdlcSetting from './program/sdlc/sdlc-setting.js';
-// History Trend (grafik close per tahun)
-import trend from './program/trend/trend.js';
-// Laporan Excel
-import report from './program/report/report.js';
-// 6. Reminder email
-import reminder from './program/reminder/reminder.js';
-// 7. Setting
 import settings from './program/settings/settings.js';
+// Menu gabungan (Kalender + Cuti, Project + Inquiry, Laporan + Tren) & alamat lama
+import { calendarHub, projectHub, reportHub, redirects } from './program/hubs.js';
 
-// alamat lama menu Laporan Aktivitas → tab di menu Laporan
-const oldActivityReport = { path: '/my-report', title: 'Laporan', render: () => location.replace('#/report?tab=aktivitas') };
-
-const MODULES = [login, dashboard, inquiry, projectList, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, attentionPage, objectPage, leavePage, calendarPage, slaSetting, sdlcSetting, trend, report, oldActivityReport, reminder, settings];
+const MODULES = [login, dashboard, projectHub, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, attentionPage, objectPage, calendarHub, reportHub, settings, ...redirects];
 
 setupShell();
 // dropdown dengan banyak pilihan (project/No Jira, client, member, …) bisa dicari di semua menu

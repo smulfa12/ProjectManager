@@ -130,7 +130,7 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
             <div class="field span-2 sla-box"><span>⏱️ Batas SLA Solusi Permanen</span><b data-due="perm">-</b></div>
             ${field('Solusi Permanen selesai', dt('permDoneAt', p.permDoneAt), 'span-2')}
           </div>
-          <p class="muted small">Batas SLA dihitung dari Waktu Lapor + SLA client per prioritas (Monitoring Client → SLA PRL).
+          <p class="muted small">Batas SLA dihitung dari Waktu Lapor + SLA client per prioritas (Pengaturan → SLA PRL).
             Timeline & reminder otomatis dibuat untuk kedua batas SLA; Target kosong diisi batas SLA permanen.</p>
         </fieldset>
 

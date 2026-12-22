@@ -391,3 +391,31 @@ tr.is-muted td b { font-weight: 500; }
   .cal--week .cal__ev { font-size: 12px; padding: 2px 6px; }
   .cal--week .cal__num { font-size: 13px; }
 }
+
+/* ---------- Menu gabungan (hub) & Pengaturan ---------- */
+.seg__btn.tab--on { background: var(--surface); color: var(--primary); box-shadow: var(--shadow); }
+.seg__btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.toolbar-row { margin: 0 0 14px; }
+/* halaman yang ditanam: judulnya disembunyikan, tombol aksinya tetap */
+.hub__body > .page-head { margin: 0 0 12px; justify-content: flex-end; }
+.hub__body > .page-head > .page-head__text,
+.hub__body > .page-head > a[aria-label="Kembali"] { display: none; }
+.hub__body > .page-head:not(:has(.page-head__actions > *)) { display: none; }
+.section-title { font-size: 17px; font-weight: 800; margin: 26px 0 10px; color: var(--primary); scroll-margin-top: 16px; }
+
+.set-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 20px; align-items: start; }
+.set-nav { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; background: var(--surface); border-radius: 14px; padding: 10px; box-shadow: var(--shadow); }
+.set-nav__group { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 10px 10px 4px; }
+.set-nav__group:first-child { padding-top: 2px; }
+.set-nav a { padding: 8px 10px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--text); text-decoration: none; }
+.set-nav a:hover { background: var(--gray-bg); }
+.set-nav a.is-on { background: var(--primary-soft); color: var(--primary); }
+.set-main { min-width: 0; }
+@media (max-width: 900px) {
+  .set-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .set-nav { position: static; flex-direction: row; overflow-x: auto; padding: 6px; scroll-snap-type: x proximity; }
+  .set-nav__group { display: none; }
+  .set-nav a { flex: none; white-space: nowrap; scroll-snap-align: start; }
+  .toolbar-row .seg { display: flex; overflow-x: auto; max-width: 100%; }
+  .toolbar-row .seg__btn { flex: none; }
+}

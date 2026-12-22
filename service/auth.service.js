@@ -2,7 +2,7 @@
  * Auth Service — login, sesi, realtime, dan hak akses user.
  *
  *  - Admin  : semua client + menu Setting.
- *  - PM / Member : hanya client yang di-handle (Setting → User & Client).
+ *  - PM / Member : hanya client yang di-handle (Pengaturan → User & Akses).
  *  - Mode lokal (tanpa Supabase): selalu admin.
  *
  * Hak akses yang sebenarnya dijaga di database (Row Level Security, lihat

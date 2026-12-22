@@ -17,13 +17,13 @@ import { tabMandays } from './project-mandays.js';
 import { tabMembers } from './project-members.js';
 import { tabHistory } from './project-history.js';
 const TABS = [
-  ['data', '📄 Data Project'],
-  ['mandays', '💰 Mandays'],
+  ['data', '📄 Ringkasan'],
   ['timeline', '🗓️ Timeline'],
-  ['members', '👥 Member Assignment'],
-  ['history', '🕘 History Update'],
+  ['history', '🕘 History'],
   ['object', '🧩 Object'],
 ];
+// tab lama Mandays & Member sekarang bagian dari Ringkasan
+const OLD_TABS = { mandays: 'mandays', members: 'members' };
 
 const dl = (rows) => `<dl class="dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v || '<span class="muted">-</span>'}</dd>`).join('')}</dl>`;
 
@@ -115,7 +115,10 @@ export default {
       await store.ensureWhere('history', { projectId: p.id }).catch((err) => console.warn('Gagal memuat history project', err));
       p = projects.get(params.id) || p;
     }
-    const tab = params.tab || 'data';
+    const focus = OLD_TABS[params.tab] || '';
+    const tabList = TABS;
+    let tab = focus ? 'data' : params.tab || 'data';
+    if (!tabList.some(([k]) => k === tab)) tab = 'data';
     const st = master.statusOf(p.status);
     el.innerHTML = `
       ${pageHeader({
@@ -128,7 +131,7 @@ export default {
           ${holdSvc.activeHold(p) ? '<button class="btn btn--ghost" data-resume title="Lanjutkan project & geser timeline">▶️ Lanjutkan</button>' : master.isClosed(p.status) ? '' : '<button class="btn btn--ghost" data-hold title="Tahan timeline project">⏸ Hold</button>'}
           <button class="btn btn--primary" data-edit>✏️ Edit</button>`,
       })}
-      ${tabs(TABS, tab)}
+      ${tabs(tabList, tab)}
       <div data-tab-body></div>`;
 
     const body = el.querySelector('[data-tab-body]');
@@ -139,15 +142,21 @@ export default {
       current = t;
       history.replaceState(null, '', `#/project/detail?id=${p.id}&tab=${t}`);
       const fresh = projects.get(p.id);
-      if (t === 'data') body.innerHTML = tabData(fresh);
-      if (t === 'mandays') tabMandays(body, fresh, redraw);
+      if (t === 'data') {
+        const noCost = master.isNoCost(fresh.type); // PRL dkk.: tanpa mandays
+        body.innerHTML = `${tabData(fresh)}
+          ${noCost ? '' : '<h2 class="section-title" id="sec-mandays">💰 Mandays & revisi nego</h2><div data-sec-mandays></div>'}
+          <h2 class="section-title" id="sec-members">👥 Tim & alokasi mandays</h2><div data-sec-members></div>`;
+        if (!noCost) tabMandays(body.querySelector('[data-sec-mandays]'), fresh, redraw);
+        tabMembers(body.querySelector('[data-sec-members]'), fresh, redraw);
+      }
       if (t === 'timeline') tabTimeline(body, fresh, redraw);
-      if (t === 'members') tabMembers(body, fresh, redraw);
       if (t === 'history') tabHistory(body, fresh, redraw);
       if (t === 'object') tabObjects(body, fresh, redraw);
     };
     bindTabs(el, show);
     show(tab);
+    if (focus) requestAnimationFrame(() => el.querySelector(`#sec-${focus}`)?.scrollIntoView({ block: 'start' }));
 
     el.querySelector('[data-hold]')?.addEventListener('click', () => openHoldForm(projects.get(p.id), redraw));
     el.querySelector('[data-resume]')?.addEventListener('click', () => openResumeForm(projects.get(p.id), redraw));

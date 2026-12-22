@@ -23,7 +23,7 @@ function followupCard() {
   if (!me) {
     return auth.isAdmin()
       ? `<section class="card fu-card"><div class="card__head"><h2>📌 Perlu Follow Up</h2></div>
-          <p class="muted small">Akun Anda belum terdaftar sebagai user di Setting → User & Client, jadi daftar follow up pribadi belum bisa ditampilkan.</p></section>`
+          <p class="muted small">Akun Anda belum terdaftar sebagai user di Pengaturan → User & Akses, jadi daftar follow up pribadi belum bisa ditampilkan.</p></section>`
       : '';
   }
   const items = followup.forMember(me);
@@ -96,7 +96,7 @@ function openWorkloadDetail(memberId, onChanged) {
             <tbody>${load.items.map(row).join('')}</tbody>
           </table></div>`
         : '<p class="muted">Tidak ada activity aktif di 2 minggu ke depan.</p>'}
-      <p class="muted small">Ubah <b>Jam/hari</b> lalu tekan Enter / pindah kolom untuk menyimpan sebagai Alokasi activity. Sumber: <b>Alokasi</b> (diisi di activity) → <b>Estimasi</b> jam total dibagi hari kerja → <b>Default</b> per jenis (Setting → Master Data). Step SDLC yang tidak dicentang "Masuk workload", activity UAT/BAST/Waiting/Approval & project hold tidak dihitung.</p>`;
+      <p class="muted small">Ubah <b>Jam/hari</b> lalu tekan Enter / pindah kolom untuk menyimpan sebagai Alokasi activity. Sumber: <b>Alokasi</b> (diisi di activity) → <b>Estimasi</b> jam total dibagi hari kerja → <b>Default</b> per jenis (Pengaturan → Master Data). Step SDLC yang tidak dicentang "Masuk workload", activity UAT/BAST/Waiting/Approval & project hold tidak dihitung.</p>`;
     body.querySelectorAll('[data-alloc-id]').forEach((inp) =>
       inp.addEventListener('change', async () => {
         if (await attempt(() => activities.setAlloc(inp.dataset.allocId, inp.value).then(() => true), 'Alokasi disimpan')) {
@@ -125,7 +125,7 @@ function render(el, state) {
     box.innerHTML = emptyState(
       '📊',
       'Belum ada data',
-      auth.isAdmin() ? 'Mulai dengan menambah client & member di menu Setting / Monitoring Client, atau isi data contoh.' : 'Minta admin menambahkan client yang Anda handle.',
+      auth.isAdmin() ? 'Mulai dengan menambah client & member di menu Pengaturan / Client, atau isi data contoh.' : 'Minta admin menambahkan client yang Anda handle.',
       auth.isAdmin() ? '<button class="btn btn--primary" data-demo>Isi data contoh</button>' : ''
     );
     box.querySelector('[data-demo]')?.addEventListener('click', async () => {
@@ -214,7 +214,7 @@ function render(el, state) {
               </tr>`)
               .join('')}
           </tbody>
-        </table></div>` : '<p class="muted small">Belum ada member. Tambahkan di Setting → User & Client.</p>'}
+        </table></div>` : '<p class="muted small">Belum ada member. Tambahkan di Pengaturan → User & Akses.</p>'}
         <p class="muted small">Utilisasi = jam rencana activity ÷ kapasitas (hari kerja × jam kerja/hari) dalam 2 minggu ke depan.</p>
       </section>
 

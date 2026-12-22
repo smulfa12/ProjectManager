@@ -7,20 +7,18 @@ import * as master from '../../service/master.service.js';
 import * as store from '../../service/store.service.js';
 import * as auth from '../../service/auth.service.js';
 import { loadDemo } from '../../service/demo.service.js';
-import { esc, pageHeader, tabs, bindTabs, attempt, confirmDialog, toast, badge, emptyState } from '../../service/ui.service.js';
+import { esc, pageHeader, attempt, confirmDialog, toast, badge, emptyState } from '../../service/ui.service.js';
 import { number, dateTimeLabel } from '../../service/format.service.js';
 import { renderUsers } from './settings-users.js';
 import { renderMaster } from './settings-master.js';
 import * as backup from '../../service/backup.service.js';
 import * as dbcheck from '../../service/dbcheck.service.js';
+import { seg } from '../shared/hub.js';
+import { renderClientSetting } from '../client/client-monitoring.js';
+import { renderSlaEditor } from '../sla/sla-setting.js';
+import sdlcPage from '../sdlc/sdlc-setting.js';
+import reminderPage from '../reminder/reminder.js';
 
-const TABS = [
-  ['users', '👥 User & Client'],
-  ['master', '🗂️ Master Data'],
-  ['reminder', '⏰ Reminder Email'],
-  ['data', '💾 Data & Backup'],
-  ['database', '🩺 Database'],
-];
 
 /** Jam WIB "07:30" → cron UTC hari kerja "30 0 * * 1-5". */
 function cronOf(time) {
@@ -41,7 +39,7 @@ function renderReminder(el) {
             <label class="field"><span>CC (pisahkan koma)</span><input class="input" name="cc" value="${esc(cfg.cc)}" placeholder="pm@perusahaan.com" /></label>
             <label class="field span-2"><span>URL aplikasi (tombol di email)</span><input class="input" name="appUrl" value="${esc(cfg.appUrl || location.href.split('#')[0])}" /></label>
           </div>
-          <p class="muted small">Penerima diatur per user (Setting → User & Client → "Terima email reminder").</p>
+          <p class="muted small">Penerima diatur per user (Pengaturan → User & Akses → "Terima email reminder").</p>
           <div class="form-actions"><button class="btn btn--primary btn--sm">Simpan</button></div>
         </form>
       </section>
@@ -53,7 +51,7 @@ function renderReminder(el) {
           <li>Aktifkan extension <b>pg_cron</b> & <b>pg_net</b>, lalu jalankan <code>service/database/002_reminder_cron.sql</code>.</li>
           <li>Jadwal cron untuk jam di samping: <code data-cron>${cronOf(cfg.time)}</code> (UTC). Ganti baris jadwal di SQL bila jam diubah.</li>
         </ol>
-        <p class="muted small">Tombol "Kirim sekarang" di menu Reminder memakai Edge Function yang sama.</p>
+        <p class="muted small">Tombol "Kirim ke semua" di Pengaturan → Reminder → Reminder harian memakai Edge Function yang sama.</p>
       </section>
     </div>`;
   const form = el.querySelector('[data-form]');
@@ -187,26 +185,57 @@ async function renderDatabase(el) {
   el.querySelector('[data-recheck]').onclick = () => renderDatabase(el);
 }
 
+/** Sub-menu kiri: [kelompok, [[key, label, pil?]]] */
+const GROUPS = [
+  ['Organisasi', [
+    ['users', '👥 User & Akses'],
+    ['clients', '🏦 Client, Harga & Kontrak', [['price', '💲 Harga per mandays'], ['free', '🎁 Free mandays & waived'], ['maintenance', '💼 Maintenance & amortisasi']]],
+  ]],
+  ['Aturan kerja', [
+    ['master', '🗂️ Master Data & Libur'],
+    ['sla', '⏱️ SLA PRL'],
+    ['sdlc', '🧭 Tahapan SDLC'],
+  ]],
+  ['Sistem', [
+    ['reminder', '⏰ Reminder', [['daily', '👀 Reminder harian'], ['email', '✉ Email otomatis']]],
+    ['data', '💾 Data, Backup & Database', [['backup', '💾 Backup & restore'], ['database', '🩺 Database']]],
+  ]],
+];
+const SECTIONS = GROUPS.flatMap(([, list]) => list);
+// alamat lama (#/settings?tab=database / reminder) tetap jalan
+const OLD = { database: ['data', 'database'], reminder: ['reminder', 'email'] };
+
 export default {
   path: '/settings',
-  title: 'Setting',
+  title: 'Pengaturan',
   render(el, params) {
-    let tab = params.tab || 'users';
+    let [tab, sub] = OLD[params.tab] && !params.sub ? OLD[params.tab] : [params.tab, params.sub];
+    const sec = SECTIONS.find(([k]) => k === tab) || SECTIONS[0];
+    tab = sec[0];
+    const pills = sec[2];
+    if (pills && !pills.some(([k]) => k === sub)) sub = pills[0][0];
+    const url = (t, s) => `#/settings?tab=${t}${s ? '&sub=' + s : ''}`;
     el.innerHTML = `
-      ${pageHeader({ title: 'Setting', subtitle: 'User parameter, master data, reminder & data', icon: '⚙️' })}
-      ${tabs(TABS, tab)}
-      <div data-body></div>`;
+      ${pageHeader({ title: 'Pengaturan', subtitle: 'User, client, aturan kerja, reminder & data — khusus admin', icon: '⚙️' })}
+      <div class="set-layout">
+        <nav class="set-nav" aria-label="Bagian pengaturan">${GROUPS.map(([g, list]) => `
+          <div class="set-nav__group">${esc(g)}</div>
+          ${list.map(([k, label]) => `<a href="${url(k)}" class="${k === tab ? 'is-on' : ''}">${label}</a>`).join('')}`).join('')}
+        </nav>
+        <div class="set-main">
+          ${pills ? `<div class="toolbar-row">${seg(pills, sub, 'data-sub')}</div>` : ''}
+          <div class="hub__body" data-body></div>
+        </div>
+      </div>`;
+    el.querySelectorAll('[data-sub]').forEach((b) => (b.onclick = () => (location.hash = url(tab, b.dataset.sub))));
+    el.querySelector('.set-nav .is-on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
     const body = el.querySelector('[data-body]');
-    const show = (t) => {
-      tab = t;
-      history.replaceState(null, '', `#/settings?tab=${t}`);
-      if (t === 'users') renderUsers(body);
-      if (t === 'master') renderMaster(body);
-      if (t === 'reminder') renderReminder(body);
-      if (t === 'data') renderData(body, () => show('data'));
-      if (t === 'database') renderDatabase(body);
-    };
-    bindTabs(el, show);
-    show(tab);
+    if (tab === 'users') renderUsers(body);
+    if (tab === 'clients') renderClientSetting(body, sub);
+    if (tab === 'master') renderMaster(body);
+    if (tab === 'sla') renderSlaEditor(body, { clientId: params.client || '', onClient: (id) => history.replaceState(null, '', `${url('sla')}${id ? '&client=' + encodeURIComponent(id) : ''}`) });
+    if (tab === 'sdlc') return sdlcPage.render(body, { ...params, url: (id) => `${url('sdlc')}${id ? '&client=' + encodeURIComponent(id) : ''}` });
+    if (tab === 'reminder') return sub === 'email' ? renderReminder(body) : reminderPage.render(body, params);
+    if (tab === 'data') return sub === 'database' ? renderDatabase(body) : (function again() { renderData(body, again); })();
   },
 };

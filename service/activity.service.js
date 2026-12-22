@@ -185,7 +185,7 @@ export function workloadOf(a, { from, to }) {
   }
   let reason = '';
   if (onHold(a)) reason = 'Project sedang hold';
-  else if (kind === 'step' && !sdlc.stepCountsWorkload(a)) reason = `Step "${sdlc.stepName(a)}" tidak masuk workload (Setting SDLC)`;
+  else if (kind === 'step' && !sdlc.stepCountsWorkload(a)) reason = `Step "${sdlc.stepName(a)}" tidak masuk workload (Pengaturan → Tahapan SDLC)`;
   else if (kind !== 'step' && isWaiting(a)) reason = 'Judul UAT / BAST / Waiting / Approval';
   return { activity: a, kind, perDay, source, overlap, hours: reason ? 0 : perDay * overlap, counted: !reason, reason };
 }

@@ -88,7 +88,7 @@ export default {
               ${auth.isAdmin() ? `<button class="btn btn--icon btn--ghost btn--sm" data-del="${esc(p.id)}" title="Hapus">🗑️</button>` : ''}`,
           })}</div>
           <p class="muted small">${rows.length} project · klik judul kolom untuk mengurutkan</p>`
-        : emptyState('📁', 'Belum ada project', canCreate ? 'Klik "+ Project Baru" untuk menambah.' : 'Tambahkan client dulu di menu Monitoring Client.');
+        : emptyState('📁', 'Belum ada project', canCreate ? 'Klik "+ Project Baru" untuk menambah.' : 'Tambahkan client dulu di menu Client.');
 
       bindSort(listEl, state, draw);
       listEl.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openProjectForm({ id: b.dataset.edit, onSaved: draw, ids: order })));

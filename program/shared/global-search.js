@@ -62,7 +62,7 @@ export function search(q, menu = []) {
   store.all('attention').filter((x) => auth.canClient(x.clientId)).forEach((x) =>
     add('Need Attention', { icon: '⚠️', title: x.title, sub: [client(x.clientId)?.code, x.status].filter(Boolean).join(' · '), href: '/attention', closed: x.status === 'Done' }, [x.title], `${x.title} ${x.detail || ''} ${x.action || ''}`)
   );
-  menu.filter((m) => !m.admin || auth.isAdmin()).forEach((m) => add('Menu', { icon: m.icon, title: m.label, sub: 'Menu', href: m.path }, [m.label], m.label));
+  menu.filter((m) => !m.admin || auth.isAdmin()).forEach((m) => add('Menu', { icon: m.icon, title: m.label, sub: 'Menu', href: m.path }, [m.label, ...(m.alias || [])], [m.label, ...(m.alias || [])].join(' ')));
 
   const LIMIT = { Project: 8, Client: 4, Member: 4, Activity: 5, 'Need Attention': 4, Menu: 4 };
   const ORDER = ['Menu', 'Project', 'Client', 'Member', 'Activity', 'Need Attention'];

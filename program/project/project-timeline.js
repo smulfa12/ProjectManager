@@ -76,7 +76,7 @@ export function sdlcCard(p) {
           })
           .join('')}
       </ol>
-      ${has ? '' : `<p class="muted small">Step diatur di menu Setting SDLC (umum / khusus client). Timeline dibuat berurutan mulai ${p.startDate ? 'Start project' : cat === 'PRL' ? 'Waktu Lapor / Date' : 'Date project'}; tiap step jadi activity (Gantt, Kanban, reminder).</p>`}
+      ${has ? '' : `<p class="muted small">Step diatur di Pengaturan → Tahapan SDLC (umum / khusus client). Timeline dibuat berurutan mulai ${p.startDate ? 'Start project' : cat === 'PRL' ? 'Waktu Lapor / Date' : 'Date project'}; tiap step jadi activity (Gantt, Kanban, reminder).</p>`}
       ${durationNote(p)}
       ${lateEnd ? `<p class="alert alert--warn small">⚠️ Step terakhir selesai ${dateLabel(last.planEnd)}, melewati Target project ${dateLabel(p.target)}.</p>` : ''}
     </section>`;

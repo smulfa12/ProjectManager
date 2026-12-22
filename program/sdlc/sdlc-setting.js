@@ -94,7 +94,7 @@ export default {
 
       el.querySelector('[data-scope]').onchange = (e) => {
         clientId = e.target.value;
-        history.replaceState(null, '', `#/sdlc${clientId ? '?client=' + encodeURIComponent(clientId) : ''}`);
+        history.replaceState(null, '', params.url ? params.url(clientId) : `#/sdlc${clientId ? '?client=' + encodeURIComponent(clientId) : ''}`);
         draw();
       };
       const saveList = (cat, list) => (clientId ? sdlc.saveClient(clientId, cat, list) : sdlc.save(cat, list));

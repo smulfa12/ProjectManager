@@ -12,7 +12,6 @@ import { esc, pageHeader, tabs, bindTabs, emptyState, progressBar, badge, bindMo
 import { rupiah, rupiahShort, number, md, dateLabel, daysUntil, parseNumber, pct } from '../../service/format.service.js';
 import { openClientForm } from './client-form.js';
 import * as maintenance from '../../service/maintenance.service.js';
-import { renderSlaEditor } from '../sla/sla-setting.js';
 
 const usageTone = (p) => (p >= 100 ? 'red' : p >= 80 ? 'amber' : 'green');
 
@@ -100,11 +99,11 @@ function settingTable(list, field) {
 }
 
 /** 5.3 Maintenance: harga tahun berjalan, TCV kontrak & amortisasi (bisa diedit langsung). */
-function maintenanceTable(list) {
+function maintenanceTable(list, canEdit = true) {
   const year = new Date().getFullYear();
   const rows = list.map((c) => ({ c, s: maintenance.summary(c, year) }));
   const sum = (f) => rows.reduce((t, r) => t + (r.s[f] || 0), 0);
-  const editable = auth.isAdmin();
+  const editable = canEdit && auth.isAdmin();
   const statusTone = { Aktif: 'green', Berakhir: 'red', 'Belum mulai': 'gray' };
   return `
     <div class="stats stats--sm">
@@ -147,13 +146,62 @@ function maintenanceTable(list) {
     ${editable ? '<div class="form-actions"><button class="btn btn--primary" data-save-maint>Simpan perubahan</button></div>' : ''}`;
 }
 
+/**
+ * Pengisian setting client (dipakai menu Pengaturan → Client, Harga & Kontrak).
+ * kind = 'price' | 'free' | 'maintenance'
+ */
+export function renderClientSetting(body, kind) {
+  const draw = () => renderClientSetting(body, kind);
+  const list = clients.list();
+  if (!list.length) {
+    body.innerHTML = emptyState('🏦', 'Belum ada client', 'Tambah client lewat menu Client → "+ Client Baru".');
+    return;
+  }
+  if (kind === 'maintenance') {
+    body.innerHTML = maintenanceTable(list);
+    body.querySelectorAll('[data-money]').forEach(bindMoneyInput);
+    body.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openClientForm({ id: b.dataset.edit, onSaved: draw })));
+    body.querySelector('[data-save-maint]')?.addEventListener('click', async () => {
+      const patches = new Map();
+      body.querySelectorAll('[data-m]').forEach((inp) => {
+        const value = parseNumber(inp.value);
+        if (Number(clients.get(inp.dataset.id)[inp.dataset.m]) === value) return;
+        patches.set(inp.dataset.id, { ...(patches.get(inp.dataset.id) || {}), [inp.dataset.m]: value });
+      });
+      if (!patches.size) return toast('Tidak ada perubahan');
+      await attempt(() => Promise.all([...patches].map(([id, patch]) => clients.updatePricing(id, patch))), `Maintenance ${patches.size} client disimpan`);
+      draw();
+    });
+    return;
+  }
+  const field = kind === 'price' ? 'pricePerMandays' : 'freeMandays';
+  body.innerHTML = settingTable(list, field);
+  body.querySelectorAll('[data-money]').forEach(bindMoneyInput);
+  body.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openClientForm({ id: b.dataset.edit, onSaved: draw })));
+  body.querySelector('[data-save-all]')?.addEventListener('click', async () => {
+    const changes = [...body.querySelectorAll('[data-id]')]
+      .map((inp) => ({ id: inp.dataset.id, value: field === 'pricePerMandays' ? parseNumber(inp.value) : Number(inp.value) || 0 }))
+      .filter((x) => Number(clients.get(x.id)[field]) !== x.value);
+    if (!changes.length) return toast('Tidak ada perubahan');
+    if (!(await confirmDialog(`Simpan ${changes.length} perubahan ${field === 'pricePerMandays' ? 'harga per mandays' : 'free mandays'}? Nilai project yang sudah ada tidak berubah otomatis.`))) return;
+    await attempt(() => Promise.all(changes.map((x) => clients.updatePricing(x.id, { [field]: x.value }))), 'Setting client disimpan');
+    draw();
+  });
+}
+
+const OLD_SETTING_TABS = { price: 'price', free: 'free', maintenance: 'maintenance', sla: '' };
+
 export default {
   path: '/client',
-  title: 'Monitoring Client',
+  title: 'Client',
   render(el, params) {
-    let tab = params.tab || 'overview';
-    if (tab === 'sla' && !auth.isAdmin()) tab = 'overview'; // Setting SLA khusus admin
-    let slaClient = params.client || '';
+    // tab setting lama (harga, free mandays, SLA) sekarang di menu Pengaturan
+    if (params.tab in OLD_SETTING_TABS && params.tab !== 'maintenance' && auth.isAdmin()) {
+      const k = OLD_SETTING_TABS[params.tab];
+      location.replace(k ? `#/settings?tab=clients&sub=${k}` : `#/settings?tab=sla${params.client ? '&client=' + encodeURIComponent(params.client) : ''}`);
+      return;
+    }
+    let tab = params.tab === 'maintenance' || params.tab === 'kontrak' ? 'kontrak' : 'overview';
     const draw = () => {
       const list = clients.list();
       const body = el.querySelector('[data-body]');
@@ -162,47 +210,19 @@ export default {
         return;
       }
       if (tab === 'overview') body.innerHTML = overview(list);
-      else if (tab === 'sla') {
-        renderSlaEditor(body, { clientId: slaClient, onClient: (id) => (slaClient = id) });
-      } else if (tab === 'maintenance') {
-        body.innerHTML = maintenanceTable(list);
-        body.querySelectorAll('[data-money]').forEach(bindMoneyInput);
-        body.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openClientForm({ id: b.dataset.edit, onSaved: draw })));
-        body.querySelector('[data-save-maint]')?.addEventListener('click', async () => {
-          const patches = new Map();
-          body.querySelectorAll('[data-m]').forEach((inp) => {
-            const value = parseNumber(inp.value);
-            if (Number(clients.get(inp.dataset.id)[inp.dataset.m]) === value) return;
-            patches.set(inp.dataset.id, { ...(patches.get(inp.dataset.id) || {}), [inp.dataset.m]: value });
-          });
-          if (!patches.size) return toast('Tidak ada perubahan');
-          await attempt(() => Promise.all([...patches].map(([id, patch]) => clients.updatePricing(id, patch))), `Maintenance ${patches.size} client disimpan`);
-          draw();
-        });
-      } else {
-        const field = tab === 'price' ? 'pricePerMandays' : 'freeMandays';
-        body.innerHTML = settingTable(list, field);
-        body.querySelectorAll('[data-money]').forEach(bindMoneyInput);
-        body.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openClientForm({ id: b.dataset.edit, onSaved: draw })));
-        body.querySelector('[data-save-all]')?.addEventListener('click', async () => {
-          const changes = [...body.querySelectorAll('[data-id]')]
-            .map((inp) => ({ id: inp.dataset.id, value: field === 'pricePerMandays' ? parseNumber(inp.value) : Number(inp.value) || 0 }))
-            .filter((x) => Number(clients.get(x.id)[field]) !== x.value);
-          if (!changes.length) return toast('Tidak ada perubahan');
-          if (!(await confirmDialog(`Simpan ${changes.length} perubahan ${field === 'pricePerMandays' ? 'harga per mandays' : 'free mandays'}? Nilai project yang sudah ada tidak berubah otomatis.`))) return;
-          await attempt(() => Promise.all(changes.map((x) => clients.updatePricing(x.id, { [field]: x.value }))), 'Setting client disimpan');
-          draw();
-        });
+      else {
+        body.innerHTML = maintenanceTable(list, false);
+        if (auth.isAdmin()) body.insertAdjacentHTML('beforeend', '<p class="small"><a href="#/settings?tab=clients&sub=maintenance">Ubah harga & kontrak di Pengaturan →</a></p>');
       }
     };
 
     el.innerHTML = `
-      ${pageHeader({ title: 'Monitoring Client', subtitle: 'Pemakaian free mandays, waived, harga, kontrak maintenance & project per client', icon: '🏦', actions: auth.isAdmin() ? '<button class="btn btn--primary" data-new>+ Client Baru</button>' : '' })}
-      ${tabs([['overview', '📈 Monitoring'], ['price', '💲 Setting Price per Client'], ['free', '🎁 Setting Free Mandays & Waived'], ['maintenance', '💼 Maintenance & Amortisasi'], ...(auth.isAdmin() ? [['sla', '⏱️ SLA PRL']] : [])], tab)}
+      ${pageHeader({ title: 'Client', subtitle: 'Pemakaian free mandays, waived, kontrak maintenance & project per client', icon: '🏦', actions: auth.isAdmin() ? '<button class="btn btn--primary" data-new>+ Client Baru</button>' : '' })}
+      ${tabs([['overview', '📈 Monitoring'], ['kontrak', '💼 Kontrak & Maintenance']], tab)}
       <div data-body></div>`;
     bindTabs(el, (t) => {
       tab = t;
-      history.replaceState(null, '', `#/client?tab=${t}`);
+      history.replaceState(null, '', `#/client${t === 'overview' ? '' : '?tab=' + t}`);
       draw();
     });
     el.querySelector('[data-new]')?.addEventListener('click', () => openClientForm({ onSaved: draw }));
