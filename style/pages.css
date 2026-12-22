@@ -352,3 +352,42 @@ tr.is-muted td b { font-weight: 500; }
 .heat.is-plan { opacity: 0.55; }
 .heat-table th.is-cur { color: var(--primary); }
 .heat-table td, .heat-table th { padding-left: 4px; padding-right: 4px; }
+
+/* Kalender: pilihan tampilan, mingguan, daftar per tanggal */
+.cal-seg, .seg { display: inline-flex; background: var(--gray-bg); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg__btn { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.seg__btn.is-on { background: var(--surface); color: var(--primary); box-shadow: var(--shadow); }
+.cal__day { cursor: pointer; transition: background 0.12s; }
+.cal__day:hover { background: var(--primary-soft); }
+.cal__day:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.cal__num { gap: 4px; }
+.cal__num > span:first-child { margin-right: auto; }
+.cal__due { font-size: 10px; font-weight: 600; color: var(--amber); }
+.cal--week .cal__day { min-height: 260px; }
+.cal__dowin { display: none; }
+.cal--week .cal__ev { white-space: normal; }
+.cal-detail__meta { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+.cal-detail--page { max-width: 760px; }
+.cal-list__head { margin: 14px 0 6px; font-size: 13px; }
+.cal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cal-list__item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); border-left: 4px solid var(--line-2); background: var(--surface-2); }
+.cal-list__item > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cal-list__item small { color: var(--muted); font-size: 12px; }
+.cal-list__item--holiday { border-left-color: var(--red); }
+.cal-list__item--leave { border-left-color: var(--green); }
+.cal-list__item--uat { border-left-color: var(--purple); }
+.cal-list__item--target { border-left-color: var(--blue); }
+.cal-list__item--hold { border-left-color: var(--amber); }
+.cal-list__item--due { border-left-color: var(--teal); }
+.cal-list__item--due.is-late { border-left-color: var(--red); }
+.cal-list__item--att { border-left-color: var(--coral); }
+@media (max-width: 720px) {
+  .cal-toolbar .seg { order: -1; width: 100%; justify-content: space-between; }
+  .seg__btn { flex: 1; text-align: center; }
+  .cal--week { grid-template-columns: minmax(0, 1fr); }
+  .cal--week .cal__dow { display: none; }
+  .cal--week .cal__day { min-height: 0; border-right: 0; }
+  .cal--week .cal__dowin { display: inline; }
+  .cal--week .cal__ev { font-size: 12px; padding: 2px 6px; }
+  .cal--week .cal__num { font-size: 13px; }
+}
