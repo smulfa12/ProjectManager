@@ -86,8 +86,8 @@ async function startRealtime() {
   try {
     unsubscribeRealtime?.();
     unsubscribeRealtime = await db.subscribe((evt) => {
-      store.applyRemote(evt);
-      remoteCallback();
+      // perubahan yang diabaikan (pantulan simpan sendiri, data lama) tidak perlu menggambar ulang halaman
+      if (store.applyRemote(evt)) remoteCallback({ key: evt.setting ? 'settings' : evt.key });
     });
   } catch (err) {
     console.warn('Realtime tidak aktif', err);
@@ -159,7 +159,13 @@ export async function initAuth({ onRemoteChange } = {}) {
     }
   }).catch(() => {});
 
+  // kembali ke tab: realtime bisa terputus saat tab lama di belakang → muat ulang data,
+  // tapi hanya bila tab tersembunyi > 2 menit (pindah tab sebentar tidak memuat ulang semua data)
+  let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && user) store.loadAll().then(() => remoteCallback()).catch(() => {});
+    if (document.visibilityState === 'hidden') return void (hiddenAt = Date.now());
+    if (!user || !hiddenAt || Date.now() - hiddenAt < 2 * 60 * 1000) return;
+    hiddenAt = 0;
+    store.loadAll().then(() => remoteCallback({ all: true })).catch(() => {});
   });
 }

@@ -305,6 +305,7 @@ const TABS = [
 
 export default {
   path: '/object',
+  watch: ['objects', 'objectChanges', 'objectRecons', 'projects', 'clients', 'members'],
   title: 'Versioning Object',
   autoRefresh: false,
   render(el) {

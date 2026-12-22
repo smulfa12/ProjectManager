@@ -76,6 +76,7 @@ function readToday() {
 
 export default {
   path: '/reminder',
+  watch: ['reminderLogs', 'members', 'activities', 'projects', 'settings'],
   title: 'Reminder',
   render(el) {
     const cloud = store.mode() === 'cloud';

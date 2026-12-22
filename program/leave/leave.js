@@ -83,6 +83,7 @@ export function openLeaveForm({ id = '', preset = {}, onSaved } = {}) {
 
 export default {
   path: '/leave',
+  watch: ['leaves', 'members', 'activities', 'projects', 'clients', 'settings'],
   title: 'Cuti Tim',
   render(el) {
     let saved = {};

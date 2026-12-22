@@ -282,27 +282,30 @@ export function resetLocal() {
 
 /* ---------- Realtime dari user lain ---------- */
 
+/** Terapkan perubahan dari user lain. Mengembalikan false bila diabaikan (pantulan perubahan sendiri / data lama). */
 export function applyRemote(evt) {
   if (evt.setting) {
+    if (JSON.stringify(settings[evt.setting]) === JSON.stringify(evt.value)) return false;
     if (evt.value === undefined) delete settings[evt.setting];
     else settings[evt.setting] = evt.value;
     emit({ setting: evt.setting, remote: true });
-    return;
+    return true;
   }
   const local = get(evt.key, evt.row.id);
   if (evt.deleted) {
-    if (!local) return;
+    if (!local) return false;
     data[evt.key] = data[evt.key].filter((r) => r.id !== evt.row.id);
   } else {
-    if (local && local.updatedAt === evt.row.updatedAt) return; // perubahan sendiri
+    if (local && local.updatedAt === evt.row.updatedAt) return false; // perubahan sendiri
     // pantulan perubahan lama yang datang terlambat (mis. 2 simpan beruntun) → jangan timpa data yang lebih baru
     const t = (v) => Date.parse(v) || 0;
-    if (local && t(evt.row.updatedAt) && t(evt.row.updatedAt) < t(local.updatedAt)) return;
+    if (local && t(evt.row.updatedAt) && t(evt.row.updatedAt) < t(local.updatedAt)) return false;
     // realtime bisa tidak mengirim kolom besar yang tidak berubah → gabungkan dengan data lokal
     putLocal(evt.key, local && evt.patch ? { ...local, ...evt.patch } : evt.row);
   }
   // row/before: dipakai notifikasi browser (mis. activity baru ditugaskan ke saya)
   emit({ key: evt.key, remote: true, deleted: Boolean(evt.deleted), row: evt.deleted ? local : get(evt.key, evt.row.id), before: local || null });
+  return true;
 }
 
 /* ---------- Pesan error ---------- */

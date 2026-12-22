@@ -85,6 +85,7 @@ const shiftMonth = (ym, n) => {
 
 export default {
   path: '/calendar',
+  watch: ['leaves', 'projects', 'activities', 'members', 'clients', 'settings'],
   title: 'Kalender Tim',
   render(el, params) {
     let saved = {};
