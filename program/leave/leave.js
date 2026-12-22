@@ -131,7 +131,7 @@ export default {
             </div>
           </div>
           ${rows.length
-            ? `<div class="table-wrap"><table class="table table--compact">
+            ? `<div class="table-wrap"><table class="table table--compact table--stack">
                 <thead><tr><th>Member</th><th>Tanggal</th><th class="num">Hari kerja</th><th>Jenis</th><th>Backup</th><th>Activity terdampak</th><th>Catatan</th><th>Status</th><th></th></tr></thead>
                 <tbody>${rows
                   .map((l) => {

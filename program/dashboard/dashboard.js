@@ -199,7 +199,7 @@ function render(el, state) {
       <section class="card">
         <div class="card__head"><h2>👥 Workload per Tim</h2><span class="muted small">${dateLabel(data.window.from)} – ${dateLabel(data.window.to)}</span></div>
         ${data.byTeam.length ? `
-        <table class="table table--compact">
+        <div class="table-wrap"><table class="table table--compact">
           <thead><tr><th>Tim</th><th class="num">Member</th><th class="num">Project</th><th class="num">Activity Open</th><th class="num">Terlambat</th><th style="width:28%">Utilisasi</th></tr></thead>
           <tbody>
             ${data.byTeam
@@ -214,7 +214,7 @@ function render(el, state) {
               </tr>`)
               .join('')}
           </tbody>
-        </table>` : '<p class="muted small">Belum ada member. Tambahkan di Setting → User & Client.</p>'}
+        </table></div>` : '<p class="muted small">Belum ada member. Tambahkan di Setting → User & Client.</p>'}
         <p class="muted small">Utilisasi = jam rencana activity ÷ kapasitas (hari kerja × jam kerja/hari) dalam 2 minggu ke depan.</p>
       </section>
 

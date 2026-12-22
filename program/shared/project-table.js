@@ -98,7 +98,7 @@ export function projectTable(rows, { keys = COMPACT, sortKey = '', sortDir = 1, 
   const sorted = sortRows(rows, sortKey, sortDir);
   return `
     <div class="table-wrap">
-      <table class="table table--hover">
+      <table class="table table--hover table--stack">
         <thead><tr>
           ${cols.map((c) => `<th class="${c.num ? 'num' : ''} sortable" data-sort="${c.key}">${esc(c.label)}${sortKey === c.key ? (sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}
           ${actions ? '<th></th>' : ''}

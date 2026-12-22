@@ -301,7 +301,8 @@ export function applyRemote(evt) {
     // realtime bisa tidak mengirim kolom besar yang tidak berubah → gabungkan dengan data lokal
     putLocal(evt.key, local && evt.patch ? { ...local, ...evt.patch } : evt.row);
   }
-  emit({ key: evt.key, remote: true });
+  // row/before: dipakai notifikasi browser (mis. activity baru ditugaskan ke saya)
+  emit({ key: evt.key, remote: true, deleted: Boolean(evt.deleted), row: evt.deleted ? local : get(evt.key, evt.row.id), before: local || null });
 }
 
 /* ---------- Pesan error ---------- */

@@ -76,7 +76,7 @@ function groupsOf(items, by, cat = '') {
 function table(items) {
   return `
     <div class="table-wrap">
-      <table class="table table--hover">
+      <table class="table table--hover table--stack">
         <thead><tr>
           <th>Activity</th><th>Project</th><th>Member</th>
           <th>Target Mulai</th><th>Target Selesai</th><th>Aktual Mulai</th><th>Aktual Selesai</th>
