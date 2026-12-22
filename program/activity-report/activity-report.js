@@ -10,6 +10,7 @@ import { esc, emptyState, badge, statCard, periodFilter, toast } from '../../ser
 import { dateLabel, number, today } from '../../service/format.service.js';
 import { downloadExcel } from '../../service/export.service.js';
 import { jiraLink } from '../shared/project-table.js';
+import * as store from '../../service/store.service.js';
 
 const COLUMNS = [
   { label: 'Nama Project', value: (r) => r.p.title || r.p.code },
@@ -95,6 +96,11 @@ export function renderActivityReport(el, params = {}) {
     let rows = [];
 
     const draw = () => {
+      // periode lebih lama dari history yang dimuat saat login → muat lengkap lalu gambar ulang
+      const from = f.range?.from || '';
+      if (store.loadedSince('history') && (!from || from < store.loadedSince('history'))) {
+        store.ensureFull('history', from).then(draw).catch((err) => toast(err.message, 'error'));
+      }
       rows = report.build(f);
       const s = report.summary(rows);
       stats.innerHTML = `<div class="stats stats--sm">

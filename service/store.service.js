@@ -57,6 +57,52 @@ export const hasData = () => KEYS.some((k) => data[k].length);
 
 /* ---------- Muat data ---------- */
 
+/* Tabel "recent" (history, log): saat login hanya N bulan terakhir. */
+const partial = new Map(); // key → tanggal mulai data yang sudah dimuat (YYYY-MM-DD)
+function sinceFor(key) {
+  const r = db.TABLES[key].recent;
+  if (!r) return '';
+  const d = new Date();
+  d.setMonth(d.getMonth() - r.months);
+  return d.toISOString().slice(0, 10);
+}
+/** Tanggal mulai data yang dimuat ('' = lengkap). */
+export const loadedSince = (key) => partial.get(key) || '';
+
+const mergeRows = (key, rows) => {
+  const ids = new Set(rows.map((r) => r.id));
+  data[key] = [...data[key].filter((r) => !ids.has(r.id)), ...rows];
+};
+
+/** Muat lengkap tabel "recent" (mis. laporan periode lama). from = tanggal awal yang dibutuhkan ('' = semua). */
+const fullLoads = new Map();
+export function ensureFull(key, from = '') {
+  const since = partial.get(key);
+  if (mode() === 'local' || !since || (from && from >= since)) return Promise.resolve();
+  if (!fullLoads.has(key)) {
+    fullLoads.set(key, db.fetchTable(key).then((rows) => {
+      data[key] = rows;
+      partial.delete(key);
+      emit({ key });
+    }).finally(() => fullLoads.delete(key)));
+  }
+  return fullLoads.get(key);
+}
+
+/** Muat baris tabel "recent" untuk satu filter (mis. history satu project), sekali per sesi. */
+const whereLoads = new Map();
+export function ensureWhere(key, where) {
+  if (mode() === 'local' || !partial.has(key)) return Promise.resolve();
+  const id = `${key}:${JSON.stringify(where)}`;
+  if (!whereLoads.has(id)) {
+    whereLoads.set(id, db.fetchTable(key, where).then((rows) => mergeRows(key, rows)).catch((err) => {
+      whereLoads.delete(id);
+      throw err;
+    }));
+  }
+  return whereLoads.get(id);
+}
+
 /** Ambil semua data (dari Supabase atau localStorage). */
 export async function loadAll() {
   if (mode() === 'local') {
@@ -67,14 +113,17 @@ export async function loadAll() {
   // tabel opsional (migrasi baru belum dijalankan) → kosong, aplikasi tetap jalan
   // tabel "lazy" (data besar) tidak ikut dimuat saat login — lihat ensure()
   const keys = KEYS.filter((k) => !db.TABLES[k].lazy);
-  const rows = await Promise.all(keys.map((k) => db.fetchTable(k).catch((err) => {
+  partial.clear();
+  const rows = await Promise.all(keys.map((k) => db.fetchTable(k, {}, { since: sinceFor(k) }).catch((err) => {
     if (!db.TABLES[k].optional || !db.isMissingTable(err)) throw err;
     db.missingTables.add(db.TABLES[k].table);
     console.warn(`Tabel ${db.TABLES[k].table} belum ada — jalankan migrasi database terbaru`, err);
     return [];
   })));
   keys.forEach((k, i) => (data[k] = rows[i]));
+  keys.forEach((k) => sinceFor(k) && partial.set(k, sinceFor(k)));
   loaded.clear(); // data lazy dimuat ulang saat dibuka lagi
+  whereLoads.clear();
   settings = await db.fetchSettings();
   emit({ all: true });
 }
@@ -115,6 +164,8 @@ export const isLoaded = (key, clientId) => mode() === 'local' || loaded.has(`${k
 
 export function clearMemory() {
   loaded.clear();
+  whereLoads.clear();
+  partial.clear();
   KEYS.forEach((k) => (data[k] = []));
   settings = {};
 }
@@ -126,6 +177,7 @@ export const get = (key, id) => data[key].find((r) => r.id === id) || null;
 export const filter = (key, fn) => data[key].filter(fn);
 export const find = (key, fn) => data[key].find(fn) || null;
 
+export const allSettings = () => ({ ...settings });
 export function setting(key, fallback) {
   return key in settings && settings[key] != null ? settings[key] : fallback;
 }
