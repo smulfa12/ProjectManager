@@ -64,7 +64,7 @@ function settingTable(list, field) {
   const isPrice = field === 'pricePerMandays';
   return `
     <div class="card card--flush">
-      <table class="table">
+      <table class="table table--stack">
         <thead><tr>
           <th>Client ID</th><th>Nama Client</th>
           ${isPrice ? '<th class="num">Price per Mandays (Rp)</th><th class="num">Project berbayar (periode)</th><th class="num">Revenue (periode)</th>' : '<th>Periode hitung mandays</th><th>Frekuensi PM</th><th class="num">Free Mandays</th><th class="num">Terpakai</th><th style="width:16%">Pemakaian</th><th class="num">Waived (MD)</th>'}
@@ -84,7 +84,7 @@ function settingTable(list, field) {
                 <td><span class="row gap-sm">${c.logo ? clients.logoHtml(c, 22) : ''}<b>${esc(c.name)}</b></span></td>
                 ${isPrice
                   ? `<td class="num" style="width:220px">${input}</td><td class="num">${md(m.billableMandays)}</td><td class="num">${rupiah(m.revenue)}</td>`
-                  : `<td class="nowrap">${dateLabel(m.range.from)} – ${dateLabel(m.range.to)}<br><small class="muted">${m.range.source}</small></td><td>${esc(c.pmFrequency || '-')}</td>
+                  : `<td class="nowrap"><span>${dateLabel(m.range.from)} – ${dateLabel(m.range.to)}<br><small class="muted">${m.range.source}</small></span></td><td>${esc(c.pmFrequency || '-')}</td>
                      <td class="num" style="width:140px">${input}</td><td class="num">${number(m.freeUsed)}</td>
                      <td><div class="util">${progressBar(Math.min(m.freePct, 100), usageTone(m.freePct))}<span>${pct(m.freePct)}</span></div></td>
                      <td class="num">${number(m.waivedMandays)}</td>`}
@@ -113,7 +113,7 @@ function maintenanceTable(list, canEdit = true) {
       ${statCard({ label: 'Sisa belum diakui', value: rupiahShort(sum('remaining')), tone: 'amber', icon: '⏳' })}
     </div>
     <div class="card card--flush"><div class="table-wrap">
-      <table class="table">
+      <table class="table table--stack">
         <thead><tr>
           <th>Client</th><th>PID</th><th>Periode Kontrak</th><th class="num">Lama</th>
           <th class="num">Harga Maintenance / tahun (${year})</th><th class="num">Nilai Kontrak (TCV)</th>
