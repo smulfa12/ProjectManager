@@ -60,7 +60,7 @@ export function search(q, menu = []) {
     add('Activity', { icon: '🗓️', title: a.title, sub: [p ? p.jiraNo || p.code : client(a.clientId)?.code, store.get('members', a.memberId)?.name, a.status === 'done' ? 'Selesai' : ''].filter(Boolean).join(' · '), href: a.projectId ? `/project/detail?id=${a.projectId}&tab=timeline` : `/activity?member=${a.memberId || ''}`, closed: a.status === 'done' }, [a.title], `${a.title} ${a.description || ''}`);
   });
   store.all('attention').filter((x) => auth.canClient(x.clientId)).forEach((x) =>
-    add('Need Attention', { icon: '⚠️', title: x.title, sub: [client(x.clientId)?.code, x.status].filter(Boolean).join(' · '), href: '/attention', closed: x.status === 'done' }, [x.title], `${x.title} ${x.detail || ''} ${x.action || ''}`)
+    add('Need Attention', { icon: '⚠️', title: x.title, sub: [client(x.clientId)?.code, x.status].filter(Boolean).join(' · '), href: '/attention', closed: x.status === 'Done' }, [x.title], `${x.title} ${x.detail || ''} ${x.action || ''}`)
   );
   menu.filter((m) => !m.admin || auth.isAdmin()).forEach((m) => add('Menu', { icon: m.icon, title: m.label, sub: 'Menu', href: m.path }, [m.label], m.label));
 
