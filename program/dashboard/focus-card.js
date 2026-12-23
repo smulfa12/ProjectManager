@@ -8,6 +8,8 @@ import * as followup from '../../service/followup.service.js';
 import * as projects from '../../service/project.service.js';
 import * as activities from '../../service/activity.service.js';
 import * as auth from '../../service/auth.service.js';
+import * as clients from '../../service/client.service.js';
+import * as members from '../../service/member.service.js';
 import { openActivityForm } from '../activity/activity-form.js';
 import { esc, badge, toast, attempt, openModal, options, confirmDialog } from '../../service/ui.service.js';
 import { dateLabel, dayName, today, diffDays } from '../../service/format.service.js';
@@ -38,7 +40,7 @@ function todoRow(t) {
   const late = !done && t.dueDate && t.dueDate < today() ? diffDays(t.dueDate, today()) : 0;
   const code = projLabel(t.projectId);
   const sub = [
-    code ? `<a class="badge tone-purple" href="#/project/detail?id=${esc(t.projectId)}">${esc(code)}</a>` : '',
+    code ? `<a class="badge tone-purple" href="#/project/detail?id=${esc(t.projectId)}">${esc(code)}</a>` : t.clientId ? `<span class="badge tone-blue">${esc(clients.get(t.clientId)?.code || '')}</span>` : '<span title="Tanpa client: hanya Anda yang melihat">🔒</span>',
     done ? `selesai ${String(todos.doneAt(t)).length > 10 ? new Date(todos.doneAt(t)).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}${t.activityId && !t.doneAt ? ' lewat activity' : ''}` : t.dueDate && !late ? esc(when(t.dueDate)) : '',
     t.activityId ? `<a class="badge tone-teal" href="#/activity?view=table" title="Dijadikan activity">↳ activity</a>` : '',
   ].filter(Boolean).join(' · ');
@@ -64,12 +66,12 @@ function todoTab() {
       <input class="input" name="q" data-q placeholder="Tulis to-do… mis. Telpon PIC bank #BV-5600 besok" maxlength="300" />
       <button class="btn btn--primary">Tambah</button>
     </form>
-    <div class="todo-hint small muted" data-hint>Tanggal: <code>besok</code>, <code>jumat</code>, <code>23/12</code> · project: <code>#No Jira</code></div>
+    <div class="todo-hint small muted" data-hint>Tanggal: <code>besok</code>, <code>jumat</code>, <code>23/12</code> · project / client: <code>#No Jira</code> <code>#BNU</code></div>
     ${groups.length
       ? groups.map(([k, label, items]) => `<div class="todo-grp ${k === 'late' ? 'text-red' : ''}">${label}</div><ul class="todo-list">${items.map(todoRow).join('')}</ul>`).join('')
       : '<p class="muted small todo-empty">Belum ada to-do. Ketik di atas lalu Enter. 🎯</p>'}
     ${hist ? `<div class="todo-foot"><button type="button" class="btn btn--ghost btn--sm" data-history>Lihat ${hist} to-do yang sudah selesai</button></div>` : ''}
-    <p class="muted small todo-foot">🔒 To-do bersifat pribadi: hanya Anda yang melihat.</p>`;
+    <p class="muted small todo-foot">👥 To-do dengan project / client terlihat oleh tim yang meng-handle client itu (tab Tim). 🔒 Tanpa client = hanya Anda.</p>`;
 }
 
 function fuRow(i, hidden) {
@@ -100,6 +102,34 @@ function fuTab(items, state) {
     ${state.showHidden && hidden.length ? `<ul class="todo-list todo-list--muted">${hidden.map((i) => fuRow(i, true)).join('')}</ul>` : ''}`;
 }
 
+function teamTab(state, meId) {
+  if (!todos.available()) return todoTab();
+  const allowed = clients.list().filter((c) => auth.canClient(c.id));
+  const rows = todos.team({ clientId: state.teamClient });
+  const byClient = new Map();
+  rows.forEach((t) => byClient.set(t.clientId, [...(byClient.get(t.clientId) || []), t]));
+  const row = (t) => {
+    const done = todos.isDone(t);
+    const late = !done && t.dueDate && t.dueDate < today() ? diffDays(t.dueDate, today()) : 0;
+    const m = members.get(t.memberId);
+    const code = projLabel(t.projectId);
+    return `<li class="todo todo--ro ${done ? 'todo--done' : ''}">
+      <span class="todo__ck" aria-hidden="true">${done ? '✓' : ''}</span>
+      <div class="todo__text"><span>${esc(t.title)}</span>
+        <small><b>${esc(m?.name || '-')}${t.memberId === meId ? ' (Anda)' : ''}</b>${code ? ` · <a class="badge tone-purple" href="#/project/detail?id=${esc(t.projectId)}">${esc(code)}</a>` : ''}${t.dueDate && !late && !done ? ` · ${esc(when(t.dueDate))}` : ''}${done ? ' · selesai hari ini' : ''}</small></div>
+      ${late ? `<span class="badge tone-red">${late} hari lewat</span>` : ''}
+    </li>`;
+  };
+  return `
+    <div class="todo-add">
+      <select class="input input--sm" data-team-client>${options(allowed, state.teamClient, { valueKey: 'id', labelKey: (c) => `${c.code} — ${c.name}`, empty: 'Semua client' })}</select>
+    </div>
+    ${rows.length
+      ? [...byClient].map(([cid, list]) => `<div class="todo-grp">${esc(clients.get(cid)?.code || '-')} · ${esc(clients.get(cid)?.name || '')} <span class="muted">${list.filter((t) => !todos.isDone(t)).length}</span></div><ul class="todo-list">${list.map(row).join('')}</ul>`).join('')
+      : '<p class="muted small todo-empty">Belum ada to-do tim untuk client ini. To-do yang diberi <code>#No Jira</code> atau <code>#kode client</code> tampil di sini.</p>'}
+    <p class="muted small todo-foot">👀 Hanya bisa dilihat — to-do diubah oleh pemiliknya. Tampil: client yang Anda handle${auth.isAdmin() ? ' (admin: semua client)' : ''}.</p>`;
+}
+
 /** Pasang kartu di `box`. Menggambar ulang dirinya sendiri setelah setiap aksi. */
 export function mountFocus(box) {
   const me = auth.currentMember();
@@ -111,7 +141,7 @@ export function mountFocus(box) {
     return;
   }
   todos.cleanup();
-  const state = { tab: ss.get(TAB_KEY) === 'fu' ? 'fu' : 'todo', fuAll: false, showHidden: false };
+  const state = { tab: ['fu', 'team'].includes(ss.get(TAB_KEY)) ? ss.get(TAB_KEY) : 'todo', fuAll: false, showHidden: false, teamClient: '' };
 
   const draw = (focusInput = false) => {
     const fu = followup.forMember(me);
@@ -128,8 +158,9 @@ export function mountFocus(box) {
         <div class="tabs focus__tabs" role="tablist">
           <button type="button" class="tab ${state.tab === 'todo' ? 'tab--on' : ''}" data-ftab="todo">☑️ To-do saya <span class="tab__count">${open.length}</span></button>
           <button type="button" class="tab ${state.tab === 'fu' ? 'tab--on' : ''}" data-ftab="fu">📌 Perlu follow up <span class="tab__count">${fuShown.length}</span></button>
+          <button type="button" class="tab ${state.tab === 'team' ? 'tab--on' : ''}" data-ftab="team">👥 Tim <span class="tab__count">${todos.available() ? todos.team().filter((t) => !todos.isDone(t)).length : 0}</span></button>
         </div>
-        <div class="focus__body">${state.tab === 'todo' ? todoTab() : fuTab(fu, state)}</div>
+        <div class="focus__body">${state.tab === 'todo' ? todoTab() : state.tab === 'team' ? teamTab(state, auth.realMember()?.id) : fuTab(fu, state)}</div>
       </section>`;
     bind(fu);
     if (focusInput) box.querySelector('[data-q]')?.focus();
@@ -148,6 +179,7 @@ export function mountFocus(box) {
       ss.set(TAB_KEY, state.tab);
       draw();
     }));
+    box.querySelector('[data-team-client]')?.addEventListener('change', (e) => ((state.teamClient = e.target.value), draw()));
     // --- to-do
     const form = box.querySelector('[data-add]');
     if (form) {
@@ -156,7 +188,7 @@ export function mountFocus(box) {
       const base = hint.innerHTML;
       input.oninput = () => {
         const p = todos.parse(input.value);
-        hint.innerHTML = p.tokens.length ? `Dikenali: ${p.tokens.map((t) => `<span class="badge tone-${t.kind === 'date' ? 'blue' : 'purple'}">${t.kind === 'date' ? '📅 ' + esc(when(p.dueDate)) : '#' + esc(t.label)}</span>`).join(' ')}` : base;
+        hint.innerHTML = p.tokens.length ? `Dikenali: ${p.tokens.map((t) => `<span class="badge tone-${t.kind === 'date' ? 'blue' : t.kind === 'client' ? 'teal' : 'purple'}">${t.kind === 'date' ? '📅 ' + esc(when(p.dueDate)) : '#' + esc(t.label)}</span>`).join(' ')}` : base;
       };
       form.onsubmit = (e) => {
         e.preventDefault();
@@ -261,6 +293,8 @@ export function mountFocus(box) {
             <label class="field"><span>Tanggal</span><input class="input" type="date" name="dueDate" value="${esc(t.dueDate || '')}" /></label>
             <label class="field"><span>Project</span><select class="input" name="projectId">${options(list, t.projectId, { valueKey: 'id', labelKey: (p) => `${p.jiraNo || p.code} — ${p.title || p.type}`, empty: '— Tanpa project —' })}</select></label>
           </div>
+          <label class="field"><span>Client (bila tanpa project)</span><select class="input" name="clientId">${options(clients.list().filter((c) => auth.canClient(c.id)), t.clientId, { valueKey: 'id', labelKey: (c) => `${c.code} — ${c.name}`, empty: '— Tanpa client (pribadi) —' })}</select>
+            <small class="muted">Ada project / client → terlihat oleh tim yang meng-handle client itu. Tanpa keduanya → hanya Anda.</small></label>
           <div class="form-actions"><button type="button" class="btn btn--ghost" data-close>Batal</button><button class="btn btn--primary">Simpan</button></div>
         </form>`,
     });

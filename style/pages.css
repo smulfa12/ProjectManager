@@ -458,3 +458,4 @@ tr.is-muted td b { font-weight: 500; }
   .todo-pop { width: min(250px, 80vw); }
 }
 .todo-hint code { white-space: nowrap; }
+.todo--ro .todo__ck { cursor: default; border-style: dashed; opacity: .55; }

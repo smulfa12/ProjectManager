@@ -104,12 +104,17 @@ export async function loadDemo() {
     row('lv1', { memberId: 'm2', fromDate: t, toDate: d(1), type: 'Cuti', halfDay: false, backupId: 'm1', note: 'Urgent via WA', byEmail: 'demo' }),
     row('lv2', { memberId: 'm3', fromDate: d(4), toDate: d(4), type: 'Izin', halfDay: true, backupId: '', note: '', byEmail: 'demo' }),
   ]);
-  // to-do pribadi user demo (lokal@demo = Budi Santoso)
+  // to-do pribadi user demo (lokal@demo = Budi Santoso) + to-do rekan per client (tab Tim)
   await store.bulkAdd('todos', [
-    row('td1', { memberId: 'm2', title: 'Kirim draft BAST ke bank', dueDate: d(-1), projectId: 'p2', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td1', { memberId: 'm2', title: 'Kirim draft BAST ke bank', dueDate: d(-1), projectId: 'p2', clientId: 'c1', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
     row('td2', { memberId: 'm2', title: 'Minta akses VPN untuk Citra', dueDate: t, projectId: '', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
     row('td3', { memberId: 'm2', title: 'Siapkan bahan weekly meeting', dueDate: '', projectId: '', pinned: true, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
     row('td4', { memberId: 'm2', title: 'Update timeline project', dueDate: d(-3), projectId: '', pinned: false, doneAt: new Date(Date.now() - 2 * 864e5).toISOString(), activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td5', { memberId: 'm1', title: 'Konfirmasi jadwal UAT dengan PIC bank', dueDate: t, projectId: 'p2', clientId: 'c1', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td6', { memberId: 'm3', title: 'Siapkan skenario UAT laporan teller', dueDate: d(1), projectId: 'p2', clientId: 'c1', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td7', { memberId: 'm4', title: 'Kirim notulen meeting ke bank', dueDate: d(-2), projectId: '', clientId: 'c2', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td8', { memberId: 'm5', title: 'Cek log error notifikasi email', dueDate: '', projectId: '', clientId: 'c2', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td9', { memberId: 'm3', title: 'Catatan pribadi: belajar tools baru', dueDate: '', projectId: '', clientId: '', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
   ]);
   // batas SLA & timeline otomatis untuk PRL contoh
   for (const p of projects.filter((x) => x.priority)) {

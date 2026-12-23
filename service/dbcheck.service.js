@@ -27,6 +27,7 @@ export const MIGRATIONS = [
   { no: '023', label: 'Cuti Tim', check: { table: 'pm_leaves' } },
   { no: '024', label: 'Index history + penanda versi', check: { rpc: 'pm_schema_version' } },
   { no: '025', label: 'To-do pribadi (Fokus Saya)', check: { table: 'pm_todos' } },
+  { no: '026', label: 'To-do terlihat per client', check: { table: 'pm_todos', column: 'client_id' } },
 ];
 export const LATEST = Number(MIGRATIONS[MIGRATIONS.length - 1].no);
 export const fileOf = (no) => `service/database/${no}_*.sql`;

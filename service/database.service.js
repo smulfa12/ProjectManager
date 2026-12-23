@@ -71,8 +71,8 @@ export const TABLES = {
   },
   todos: {
     table: 'pm_todos',
-    optional: true, // migrasi 025 — pribadi: RLS hanya mengembalikan to-do milik user login
-    columns: ['id', 'memberId', 'title', 'dueDate', 'projectId', 'doneAt', 'pinned', 'activityId', 'fuKey', 'fuSeverity', 'snoozeUntil', 'createdAt', 'updatedAt'],
+    optional: true, // migrasi 025/026 — RLS: milik sendiri + to-do ber-client yang client-nya di-handle
+    columns: ['id', 'memberId', 'title', 'dueDate', 'projectId', 'clientId', 'doneAt', 'pinned', 'activityId', 'fuKey', 'fuSeverity', 'snoozeUntil', 'createdAt', 'updatedAt'],
   },
   reminderLogs: {
     table: 'pm_reminder_logs',
@@ -103,7 +103,7 @@ export function cleanValue(v) {
 }
 
 /** Kolom opsional (migrasi baru) yang belum ada di database → tidak dikirim. */
-const OPTIONAL_COLUMNS = { projects: ['holds'], activities: ['allocHours'] };
+const OPTIONAL_COLUMNS = { projects: ['holds'], activities: ['allocHours'], todos: ['clientId'] };
 export const missingColumns = new Set();
 
 export function toRow(key, obj) {
