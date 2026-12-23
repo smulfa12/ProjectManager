@@ -5,6 +5,7 @@
  */
 import * as store from '../../service/store.service.js';
 import * as projects from '../../service/project.service.js';
+import * as kpi from '../../service/kpi.service.js';
 import * as auth from '../../service/auth.service.js';
 import * as master from '../../service/master.service.js';
 import * as todos from '../../service/todo.service.js';
@@ -67,7 +68,7 @@ export function search(q, menu = []) {
   todos.list().forEach((t) =>
     add('To-do', { icon: '☑️', title: t.title, sub: [t.dueDate ? dateLabel(t.dueDate) : '', todos.isDone(t) ? 'Selesai' : 'To-do saya'].filter(Boolean).join(' · '), href: '/', closed: todos.isDone(t) }, [t.title], t.title)
   );
-  menu.filter((m) => !m.admin || auth.isAdmin()).forEach((m) => add('Menu', { icon: m.icon, title: m.label, sub: 'Menu', href: m.path }, [m.label, ...(m.alias || [])], [m.label, ...(m.alias || [])].join(' ')));
+  menu.filter((m) => (!m.admin || auth.isAdmin()) && (!m.kpi || kpi.canUseMenu())).forEach((m) => add('Menu', { icon: m.icon, title: m.label, sub: 'Menu', href: m.path }, [m.label, ...(m.alias || [])], [m.label, ...(m.alias || [])].join(' ')));
 
   const LIMIT = { Project: 8, Client: 4, Member: 4, Activity: 5, 'Need Attention': 4, 'To-do': 4, Menu: 4 };
   const ORDER = ['Menu', 'Project', 'Client', 'Member', 'Activity', 'To-do', 'Need Attention'];

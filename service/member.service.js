@@ -44,6 +44,7 @@ export async function save(id, input) {
     dailyHours: Number(input.dailyHours) || 8,
     reminder: input.reminder !== false,
     active: input.active !== false,
+    kpiMenu: Boolean(input.kpiMenu),
   };
   if (!data.name) throw new Error('Nama wajib diisi');
   if (data.email && store.find('members', (m) => (m.email || '').toLowerCase() === data.email && m.id !== id)) {

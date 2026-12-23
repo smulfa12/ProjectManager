@@ -24,10 +24,11 @@ import clientDetail from './program/client/client-detail.js';
 import attentionPage from './program/attention/attention.js';
 import objectPage from './program/object/object.js';
 import settings from './program/settings/settings.js';
+import kpiPage from './program/kpi/kpi.js';
 // Menu gabungan (Kalender + Cuti, Project + Inquiry, Laporan + Tren) & alamat lama
 import { calendarHub, projectHub, reportHub, redirects } from './program/hubs.js';
 
-const MODULES = [login, dashboard, projectHub, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, attentionPage, objectPage, calendarHub, reportHub, settings, ...redirects];
+const MODULES = [login, dashboard, projectHub, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, attentionPage, objectPage, calendarHub, reportHub, kpiPage, settings, ...redirects];
 
 setupShell();
 // dropdown dengan banyak pilihan (project/No Jira, client, member, …) bisa dicari di semua menu

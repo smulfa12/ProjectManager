@@ -3,6 +3,7 @@
  * Tanggal dibuat relatif terhadap hari ini.
  */
 import * as store from './store.service.js';
+import * as kpi from './kpi.service.js';
 import * as sla from './sla.service.js';
 import { today, addDays } from './format.service.js';
 
@@ -18,11 +19,11 @@ export async function loadDemo() {
     row('c3', { code: 'BPS', name: 'BPR Sentosa', freeMandays: 10, contractDate: d(-200), pmStart: d(-200), pmEnd: d(165), pmFrequency: 'Semester', pricePerMandays: 3500000, pic: 'Ibu Dewi', notes: '', active: true }),
   ];
   const members = [
-    row('m1', { name: 'Andi Pratama', email: 'andi@contoh.com', team: 'Developer', position: 'Senior Developer', role: 'pm', clientIds: ['c1', 'c2'], dailyHours: 8, reminder: true, active: true }),
-    row('m2', { name: 'Budi Santoso', email: 'lokal@demo', team: 'Developer', position: 'Developer', role: 'member', clientIds: ['c1'], dailyHours: 8, reminder: true, active: true }),
-    row('m3', { name: 'Citra Lestari', email: 'citra@contoh.com', team: 'QA', position: 'QA Engineer', role: 'member', clientIds: ['c1', 'c3'], dailyHours: 8, reminder: true, active: true }),
+    row('m1', { name: 'Andi Pratama', email: 'andi@contoh.com', team: 'Developer', position: 'Senior Developer', role: 'pm', clientIds: ['c1', 'c2'], dailyHours: 8, reminder: true, active: true, kpiMenu: true }),
+    row('m2', { name: 'Budi Santoso', email: 'lokal@demo', team: 'Developer', position: 'Developer', role: 'member', clientIds: ['c1'], dailyHours: 8, reminder: true, active: true, kpiMenu: true }),
+    row('m3', { name: 'Citra Lestari', email: 'citra@contoh.com', team: 'QA', position: 'QA Engineer', role: 'member', clientIds: ['c1', 'c3'], dailyHours: 8, reminder: true, active: true, kpiMenu: true }),
     row('m4', { name: 'Dimas Saputra', email: 'dimas@contoh.com', team: 'Business Analyst', position: 'BA', role: 'member', clientIds: ['c2', 'c3'], dailyHours: 8, reminder: true, active: true }),
-    row('m5', { name: 'Eka Wulandari', email: 'eka@contoh.com', team: 'Support', position: 'Support Engineer', role: 'member', clientIds: ['c1', 'c2', 'c3'], dailyHours: 8, reminder: true, active: true }),
+    row('m5', { name: 'Eka Wulandari', email: 'eka@contoh.com', team: 'Support', position: 'Support Engineer', role: 'member', clientIds: ['c1', 'c2', 'c3'], dailyHours: 8, reminder: true, active: true, kpiMenu: true }),
   ];
   const P = (id, o) =>
     row(id, {
@@ -115,6 +116,23 @@ export async function loadDemo() {
     row('td7', { memberId: 'm4', title: 'Kirim notulen meeting ke bank', dueDate: d(-2), projectId: '', clientId: 'c2', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
     row('td8', { memberId: 'm5', title: 'Cek log error notifikasi email', dueDate: '', projectId: '', clientId: 'c2', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
     row('td9', { memberId: 'm3', title: 'Catatan pribadi: belajar tools baru', dueDate: '', projectId: '', clientId: '', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+  ]);
+  // penilaian KPI contoh: semester berjalan dibuka, semester lalu sudah ditutup (hasil Budi tersedia)
+  const per = kpi.periodOf(t);
+  const prev = kpi.periodChoices(3)[2];
+  const sc = (a, b, c, e, f) => ({ quality: a, time: b, comm: c, team: e, init: f });
+  await store.saveSetting(kpi.SETTING, { period: per, open: true, closed: [prev], criteria: kpi.DEFAULT_CRITERIA });
+  const rv = (r, e, scores, note = '') => row(`kr_${per}_c1_${r}_${e}`, { period: per, clientId: 'c1', reviewerId: r, revieweeId: e, scores, note });
+  await store.bulkAdd('kpiReviews', [
+    rv('m2', 'm3', sc(4, 5, 3, 4, 4), 'Teliti saat UAT; update progres bisa lebih sering.'),
+    rv('m1', 'm2', sc(4, 3, 4, 5, 4)),
+    rv('m3', 'm2', sc(3, 4, 4, 4, 3)),
+    rv('m1', 'm3', sc(5, 4, 4, 4, 5)),
+    rv('m5', 'm1', sc(5, 4, 5, 4, 4)),
+    rv('m3', 'm1', sc(4, 4, 5, 4, 4)),
+  ]);
+  await store.bulkAdd('kpiResults', [
+    row(`kres_${prev}_c1_m2`, { period: prev, clientId: 'c1', memberId: 'm2', score: 3.86, scores: sc(3.67, 4, 3.67, 4.33, 3.67), reviewers: 3 }),
   ]);
   // batas SLA & timeline otomatis untuk PRL contoh
   for (const p of projects.filter((x) => x.priority)) {
