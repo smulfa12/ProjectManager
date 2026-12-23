@@ -1,7 +1,9 @@
 /**
  * To-do pribadi (kartu "Fokus Saya" di Dashboard).
  *
- *  - Pribadi: hanya pemiliknya yang melihat (dibatasi juga di database / RLS, migrasi 025).
+ *  - Terlihat: to-do ber-client (dari project atau dipilih) terlihat oleh semua yang meng-handle
+ *    client itu (admin: semua). Tanpa client = pribadi. Hanya pemilik yang bisa mengubah.
+ *    Dibatasi juga di database / RLS (migrasi 025 & 026).
  *  - Input cepat: "Telpon PIC bank #BV-5600 besok" → tanggal & project dikenali dari kalimat.
  *  - To-do bisa dijadikan activity; to-do ikut dianggap selesai saat activity-nya Done.
  *  - Baris dengan fuKey = penanda "Sudah di-follow up" untuk item follow up otomatis:
@@ -11,6 +13,7 @@ import * as store from './store.service.js';
 import * as auth from './auth.service.js';
 import * as db from './database.service.js';
 import * as projects from './project.service.js';
+import * as clients from './client.service.js';
 import { today, addDays, nextWorkday, addWorkdays, fixYear } from './format.service.js';
 
 export const available = () => store.mode() === 'local' || !db.missingTables.has('pm_todos');
@@ -65,6 +68,21 @@ export function groups() {
 export const dueOn = (d) => list().filter((t) => !isDone(t) && t.dueDate === d);
 export const overdue = () => list().filter((t) => !isDone(t) && t.dueDate && t.dueDate < today());
 
+/** To-do terlihat tim? (ber-client & bukan penanda follow up) */
+export const isShared = (t) => Boolean(t.clientId) && !t.fuKey;
+
+/**
+ * To-do tim per client: semua to-do ber-client yang client-nya boleh diakses user
+ * (termasuk milik sendiri), belum selesai + selesai hari ini.
+ */
+export function team({ clientId = '', memberId = '' } = {}) {
+  const t0 = today();
+  return store
+    .filter('todos', (t) => isShared(t) && auth.canClient(t.clientId) && (!clientId || t.clientId === clientId) && (!memberId || t.memberId === memberId))
+    .filter((t) => !isDone(t) || doneDay(t) >= t0)
+    .sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
+}
+
 /* ---------- Input cepat ---------- */
 
 const DAYS = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
@@ -85,6 +103,7 @@ export function parse(text) {
   const tokens = [];
   let dueDate = '';
   let projectId = '';
+  let clientId = '';
   const take = (re, fn) => {
     const m = s.match(re);
     if (!m) return;
@@ -97,10 +116,17 @@ export function parse(text) {
   take(/\s#([\w.-]+)/, (m) => {
     const q = m[1].toLowerCase();
     const p = projects.list().find((x) => [x.jiraNo, x.code].some((v) => v && String(v).toLowerCase() === q));
-    if (!p) return '';
-    projectId = p.id;
-    tokens.push({ kind: 'project', label: p.jiraNo || p.code });
-    return p.id;
+    if (p) {
+      projectId = p.id;
+      clientId = p.clientId || '';
+      tokens.push({ kind: 'project', label: p.jiraNo || p.code });
+      return p.id;
+    }
+    const c = clients.list().find((x) => String(x.code || '').toLowerCase() === q);
+    if (!c) return '';
+    clientId = c.id;
+    tokens.push({ kind: 'client', label: c.code });
+    return c.id;
   });
   const setDate = (d, label) => {
     dueDate = d;
@@ -123,7 +149,7 @@ export function parse(text) {
       if (!m[3] && d < t0) d = `${yy + 1}${d.slice(4)}`; // 5/1 di bulan Desember → tahun depan
       return setDate(d, m[0].trim());
     });
-  return { title: s.replace(/\s+/g, ' ').trim(), dueDate, projectId, tokens };
+  return { title: s.replace(/\s+/g, ' ').trim(), dueDate, projectId, clientId, tokens };
 }
 
 /* ---------- Simpan ---------- */
@@ -136,11 +162,14 @@ function requireMe() {
   return m;
 }
 
-export async function add({ title, dueDate = '', projectId = '', activityId = '' }) {
+/** Client to-do: dari project bila ada, selain itu client yang dipilih. */
+const clientFor = (projectId, clientId) => (projectId ? projects.get(projectId)?.clientId || clientId || '' : clientId || '');
+
+export async function add({ title, dueDate = '', projectId = '', clientId = '', activityId = '' }) {
   const m = requireMe();
   title = String(title || '').trim();
   if (!title) throw new Error('Tulis to-do-nya dulu');
-  return store.add('todos', { memberId: m.id, title, dueDate: dueDate || '', projectId: projectId || '', activityId: activityId || '', pinned: false, doneAt: '', fuKey: '', snoozeUntil: '' });
+  return store.add('todos', { memberId: m.id, title, dueDate: dueDate || '', projectId: projectId || '', clientId: clientFor(projectId, clientId), activityId: activityId || '', pinned: false, doneAt: '', fuKey: '', snoozeUntil: '' });
 }
 
 export async function update(id, patch) {
@@ -151,6 +180,11 @@ export async function update(id, patch) {
     if (!data.title) throw new Error('To-do tidak boleh kosong');
   }
   if ('pinned' in data) data.pinned = Boolean(data.pinned);
+  if ('projectId' in data || 'clientId' in data) {
+    const cur = store.get('todos', id) || {};
+    const pid = 'projectId' in data ? data.projectId : cur.projectId;
+    data.clientId = clientFor(pid, 'clientId' in data ? data.clientId : cur.clientId);
+  }
   return store.update('todos', id, data);
 }
 
@@ -185,7 +219,7 @@ export async function markFollowedUp(item, days) {
   const data = { fuKey: fuKeyOf(item), fuSeverity: item.severity, snoozeUntil: until, title: item.code || '', memberId: m.id, pinned: false };
   const ex = markOf(item);
   if (ex) await store.update('todos', ex.id, data);
-  else await store.add('todos', { ...data, dueDate: '', projectId: item.kind === 'project' ? item.id : '', activityId: '', doneAt: '' });
+  else await store.add('todos', { ...data, dueDate: '', projectId: item.kind === 'project' ? item.id : '', clientId: '', activityId: '', doneAt: '' });
   return until;
 }
 

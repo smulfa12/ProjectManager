@@ -17,7 +17,7 @@ export const FORMAT = 'pm-backup';
 
 const LABEL = {
   members: 'User', clients: 'Client', projects: 'Project', history: 'History Update', activities: 'Activity', attention: 'Need Attention',
-  objects: 'Object (Latest)', objectChanges: 'Object (Tiket)', objectRecons: 'Rekon Object', leaves: 'Cuti', todos: 'To-do (milik Anda)', reminderLogs: 'Log Reminder',
+  objects: 'Object (Latest)', objectChanges: 'Object (Tiket)', objectRecons: 'Rekon Object', leaves: 'Cuti', todos: 'To-do', reminderLogs: 'Log Reminder',
 };
 export const labelOf = (k) => LABEL[k] || k;
 
