@@ -26,6 +26,7 @@ function openMemberForm({ id = '', onSaved } = {}) {
           <label class="field"><span>Jam kerja / hari</span><input class="input num" type="number" min="1" max="24" step="0.5" name="dailyHours" value="${esc(m.dailyHours || 8)}" /></label>
           <label class="field span-2 check"><input type="checkbox" name="reminder" ${m.reminder !== false ? 'checked' : ''} /> Terima email reminder harian</label>
           <label class="field span-2 check"><input type="checkbox" name="active" ${m.active !== false ? 'checked' : ''} /> User aktif</label>
+          <label class="field span-2 check"><input type="checkbox" name="kpiMenu" ${m.kpiMenu ? 'checked' : ''} /> Tampilkan menu ⭐ Penilaian KPI</label>
         </div>
         <fieldset>
           <legend>Client yang di-handle</legend>
@@ -56,7 +57,7 @@ function openMemberForm({ id = '', onSaved } = {}) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = formData(form);
-    const input = { ...v, clientIds: [...form.querySelectorAll('[name=clientIds]:checked')].map((c) => c.value), reminder: form.reminder.checked, active: form.active.checked };
+    const input = { ...v, clientIds: [...form.querySelectorAll('[name=clientIds]:checked')].map((c) => c.value), reminder: form.reminder.checked, active: form.active.checked, kpiMenu: form.kpiMenu.checked };
     try {
       await members.save(id, input);
       toast('User disimpan');
@@ -84,7 +85,7 @@ export function renderUsers(el) {
         <div class="table-wrap">
           <table class="table matrix">
             <thead><tr>
-              <th>User</th><th>Tim</th><th>Role</th><th class="center">Reminder</th>
+              <th>User</th><th>Tim</th><th>Role</th><th class="center">Reminder</th><th class="center" title="Menu Penilaian KPI ditampilkan">⭐ KPI <button type="button" class="btn btn--ghost btn--sm" data-kpi-all title="Centang semua">✓ semua</button></th>
               ${allClients.map((c) => `<th class="center" title="${esc(c.name)}">${esc(c.code)}</th>`).join('')}
               <th></th>
             </tr></thead>
@@ -97,6 +98,7 @@ export function renderUsers(el) {
                   <td>${esc(m.team || '-')}</td>
                   <td>${badge(roleLabel(m.role), m.role === 'admin' ? 'red' : m.role === 'pm' ? 'purple' : 'gray')}${m.active === false ? ' ' + badge('Nonaktif', 'gray') : ''}</td>
                   <td class="center">${m.reminder !== false ? '✉️' : '—'}</td>
+                  <td class="center">${m.role === 'admin' ? '<span class="muted" title="Admin selalu bisa membuka menu KPI">●</span>' : `<input type="checkbox" data-kpi="${esc(m.id)}" ${m.kpiMenu ? 'checked' : ''} aria-label="Menu KPI ${esc(m.name)}" />`}</td>
                   ${allClients
                     .map((c) =>
                       m.role === 'admin'
@@ -114,7 +116,7 @@ export function renderUsers(el) {
             </tbody>
           </table>
         </div>
-        <div class="form-actions"><span class="muted small mr-auto">Centang = user meng-handle client tersebut. ● = admin (semua client).</span><button class="btn btn--primary" data-save-matrix>Simpan parameter client</button></div>`
+        <div class="form-actions"><span class="muted small mr-auto">Centang = user meng-handle client tersebut. ● = admin (semua client). ⭐ KPI = menu Penilaian KPI ditampilkan.</span><button class="btn btn--primary" data-save-matrix>Simpan parameter</button></div>`
         : emptyState('👥', 'Belum ada user', 'Tambahkan user / member tim beserta client yang di-handle.')}
       </section>
       <div class="alert alert--info small">🔒 <b>Akses data per client</b>: selain Admin, user hanya melihat data client yang dicentang —
@@ -122,6 +124,11 @@ export function renderUsers(el) {
         Dibatasi juga di database (Row Level Security). Klik 👁 untuk melihat aplikasi persis seperti user tersebut.</div>
       <p class="muted small">Akun login dibuat di Supabase → Authentication → Users. Email akun harus sama dengan email user di sini.</p>`;
 
+    el.querySelector('[data-kpi-all]')?.addEventListener('click', () => {
+      const boxes = [...el.querySelectorAll('[data-kpi]')];
+      const on = boxes.some((b) => !b.checked);
+      boxes.forEach((b) => (b.checked = on));
+    });
     el.querySelector('[data-new]').onclick = () => openMemberForm({ onSaved: draw });
     el.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openMemberForm({ id: b.dataset.edit, onSaved: draw })));
     // Lihat sebagai user: admin mengecek data apa saja yang terlihat oleh user tsb
@@ -134,16 +141,27 @@ export function renderUsers(el) {
     );
     el.querySelector('[data-save-matrix]')?.addEventListener('click', async () => {
       const next = new Map();
+      el.querySelectorAll('[data-kpi]').forEach((cb) => next.set(cb.dataset.kpi, next.get(cb.dataset.kpi) || []));
       el.querySelectorAll('[data-m]').forEach((cb) => {
         if (!next.has(cb.dataset.m)) next.set(cb.dataset.m, []);
         if (cb.checked) next.get(cb.dataset.m).push(cb.dataset.c);
       });
+      const kpiOf = (id) => el.querySelector(`[data-kpi="${id}"]`)?.checked;
       const changed = [...next.entries()].filter(([id, ids]) => {
-        const before = [...(members.get(id).clientIds || [])].sort().join();
-        return before !== [...ids].sort().join();
+        const m = members.get(id);
+        const clientsChanged = m.role !== 'admin' && [...(m.clientIds || [])].sort().join() !== [...ids].sort().join();
+        return clientsChanged || (kpiOf(id) !== undefined && Boolean(m.kpiMenu) !== kpiOf(id));
       });
       if (!changed.length) return toast('Tidak ada perubahan');
-      await attempt(() => Promise.all(changed.map(([id, clientIds]) => store.update('members', id, { clientIds }))), `Parameter ${changed.length} user disimpan`);
+      await attempt(
+        () => Promise.all(changed.map(([id, clientIds]) => {
+          const m = members.get(id);
+          const patch = m.role === 'admin' ? {} : { clientIds };
+          if (kpiOf(id) !== undefined) patch.kpiMenu = kpiOf(id);
+          return store.update('members', id, patch);
+        })),
+        `Parameter ${changed.length} user disimpan`
+      );
       draw();
     });
   };

@@ -15,7 +15,7 @@ const PAGE = 1000;
 export const TABLES = {
   members: {
     table: 'pm_members',
-    columns: ['id', 'name', 'email', 'team', 'position', 'role', 'clientIds', 'dailyHours', 'reminder', 'active', 'createdAt', 'updatedAt'],
+    columns: ['id', 'name', 'email', 'team', 'position', 'role', 'clientIds', 'dailyHours', 'reminder', 'active', 'kpiMenu', 'createdAt', 'updatedAt'],
   },
   clients: {
     table: 'pm_clients',
@@ -74,6 +74,16 @@ export const TABLES = {
     optional: true, // migrasi 025/026 — RLS: milik sendiri + to-do ber-client yang client-nya di-handle
     columns: ['id', 'memberId', 'title', 'dueDate', 'projectId', 'clientId', 'doneAt', 'pinned', 'activityId', 'fuKey', 'fuSeverity', 'snoozeUntil', 'createdAt', 'updatedAt'],
   },
+  kpiReviews: {
+    table: 'pm_kpi_reviews',
+    optional: true, // migrasi 027 — RLS: penilai sendiri + admin
+    columns: ['id', 'period', 'clientId', 'reviewerId', 'revieweeId', 'scores', 'note', 'createdAt', 'updatedAt'],
+  },
+  kpiResults: {
+    table: 'pm_kpi_results',
+    optional: true, // migrasi 027 — RLS: yang dinilai + admin (tanpa nama penilai)
+    columns: ['id', 'period', 'clientId', 'memberId', 'score', 'scores', 'reviewers', 'createdAt', 'updatedAt'],
+  },
   reminderLogs: {
     table: 'pm_reminder_logs',
     recent: { column: 'createdAt', months: 3 },
@@ -88,7 +98,7 @@ export const isConfigured = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 const snake = (s) => s.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 
 /** Nilai pengganti NULL untuk kolom non-teks. */
-const EMPTY = { clientIds: [], members: [], changes: [], reminder: true, active: true, mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, freeMandays: 0, pricePerMandays: 0, maintenancePrice: 0, maintenanceTcv: 0, sla: {}, picList: [], periods: [], mandaysDetail: {}, holds: [], summary: {}, details: [], progress: 0, planHours: 0, allocHours: 0, dailyHours: 8 };
+const EMPTY = { clientIds: [], members: [], changes: [], reminder: true, active: true, mandays: 0, priceTcv: 0, revenue: 0, entertainCost: 0, overheadCost: 0, grossProfit: 0, freeMandays: 0, pricePerMandays: 0, maintenancePrice: 0, maintenanceTcv: 0, sla: {}, picList: [], periods: [], mandaysDetail: {}, holds: [], summary: {}, details: [], progress: 0, planHours: 0, allocHours: 0, dailyHours: 8, kpiMenu: false, scores: {}, reviewers: 0 };
 
 /**
  * Buang karakter NUL (\u0000) & kontrol lain — PostgreSQL menolaknya ("unsupported Unicode escape
@@ -103,7 +113,7 @@ export function cleanValue(v) {
 }
 
 /** Kolom opsional (migrasi baru) yang belum ada di database → tidak dikirim. */
-const OPTIONAL_COLUMNS = { projects: ['holds'], activities: ['allocHours'], todos: ['clientId'] };
+const OPTIONAL_COLUMNS = { projects: ['holds'], activities: ['allocHours'], todos: ['clientId'], members: ['kpiMenu'] };
 export const missingColumns = new Set();
 
 export function toRow(key, obj) {

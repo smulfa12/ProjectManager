@@ -16,6 +16,7 @@ import { openSearch, bindSearchShortcut } from './shared/global-search.js';
 import * as notify from '../service/notify.service.js';
 import { openNotifySettings } from './shared/notify-settings.js';
 import * as backup from '../service/backup.service.js';
+import * as kpi from '../service/kpi.service.js';
 
 export const MENU = [
   { path: '/', section: 'dashboard', icon: '📊', label: 'Dashboard', group: 'Utama', alias: ['workload'] },
@@ -26,14 +27,16 @@ export const MENU = [
   { path: '/object', section: 'object', icon: '🧩', label: 'Versioning Object', group: 'Project' },
   { path: '/client', section: 'client', icon: '🏦', label: 'Client', group: 'Client', alias: ['monitoring client', 'maintenance', 'kontrak'] },
   { path: '/attention', section: 'attention', icon: '⚠️', label: 'Need Attention', group: 'Client' },
+  { path: '/kpi', section: 'kpi', icon: '⭐', label: 'Penilaian KPI', group: 'Laporan', kpi: true, alias: ['kpi', 'penilaian', 'peer review', 'nilai rekan'] },
   { path: '/report', section: 'report', icon: '📑', label: 'Laporan', group: 'Laporan', alias: ['history trend', 'tren', 'analitik', 'utilisasi', 'excel', 'ppt'] },
   { path: '/settings', section: 'settings', icon: '⚙️', label: 'Pengaturan', admin: true, group: 'Admin', alias: ['setting', 'sla', 'sdlc', 'reminder', 'backup', 'user', 'harga'] },
 ];
 
-/** Hanya admin yang boleh membuka halaman Setting. */
+/** Menu boleh tampil / dibuka? Setting: admin. Penilaian KPI: admin + user yang dicentang "Menu KPI". */
+export const menuAllowed = (m) => (!m?.admin || auth.isAdmin()) && (!m?.kpi || kpi.canUseMenu());
+
 export function canOpen(path) {
-  const item = MENU.find((m) => m.path !== '/' && (path === m.path || path.startsWith(m.path + '/')));
-  return !item?.admin || auth.isAdmin();
+  return menuAllowed(MENU.find((m) => m.path !== '/' && (path === m.path || path.startsWith(m.path + '/'))));
 }
 
 function renderUser() {
@@ -164,7 +167,7 @@ export function highlightNav(path) {
   document.querySelectorAll('[data-nav] a').forEach((a) => {
     const item = MENU.find((m) => m.section === a.dataset.section);
     a.classList.toggle('on', a.dataset.section === active);
-    a.classList.toggle('hidden', Boolean(item.admin) && !auth.isAdmin());
+    a.classList.toggle('hidden', !menuAllowed(item));
   });
   // sembunyikan judul kelompok bila semua menunya tersembunyi (mis. Pengaturan untuk non-admin)
   document.querySelectorAll('[data-nav] [data-group]').forEach((g) => {

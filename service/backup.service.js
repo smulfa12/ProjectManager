@@ -17,7 +17,7 @@ export const FORMAT = 'pm-backup';
 
 const LABEL = {
   members: 'User', clients: 'Client', projects: 'Project', history: 'History Update', activities: 'Activity', attention: 'Need Attention',
-  objects: 'Object (Latest)', objectChanges: 'Object (Tiket)', objectRecons: 'Rekon Object', leaves: 'Cuti', todos: 'To-do', reminderLogs: 'Log Reminder',
+  objects: 'Object (Latest)', objectChanges: 'Object (Tiket)', objectRecons: 'Rekon Object', leaves: 'Cuti', todos: 'To-do', kpiReviews: 'Penilaian KPI', kpiResults: 'Hasil KPI', reminderLogs: 'Log Reminder',
 };
 export const labelOf = (k) => LABEL[k] || k;
 
@@ -99,7 +99,7 @@ export async function readFile(file) {
 }
 
 /** Urutan restore mengikuti relasi (client & user dulu, lalu project, dst.). */
-const ORDER = ['members', 'clients', 'projects', 'history', 'activities', 'attention', 'objects', 'objectChanges', 'objectRecons', 'leaves', 'todos', 'reminderLogs'];
+const ORDER = ['members', 'clients', 'projects', 'history', 'activities', 'attention', 'objects', 'objectChanges', 'objectRecons', 'leaves', 'todos', 'kpiReviews', 'kpiResults', 'reminderLogs'];
 
 /** Pulihkan data dari backup (upsert). keys = tabel yang dipulihkan. */
 export async function restore(backup, { keys = ORDER, settings = true, onProgress } = {}) {
