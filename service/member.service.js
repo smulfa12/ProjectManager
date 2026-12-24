@@ -47,13 +47,21 @@ export async function save(id, input) {
     kpiMenu: Boolean(input.kpiMenu),
   };
   if (!data.name) throw new Error('Nama wajib diisi');
+  if (id && isLastAdmin(id) && (data.role !== 'admin' || !data.active)) throw new Error('Ini satu-satunya Admin aktif. Jadikan user lain Admin dulu sebelum mengubah role / menonaktifkan akun ini.');
   if (data.email && store.find('members', (m) => (m.email || '').toLowerCase() === data.email && m.id !== id)) {
     throw new Error('Email sudah dipakai member lain');
   }
   return id ? store.update('members', id, data) : store.add('members', data);
 }
 
+/** Satu-satunya admin aktif? (menghapus / menurunkannya membuat tidak ada yang bisa mengatur aplikasi) */
+function isLastAdmin(id) {
+  const admins = store.filter('members', (m) => m.role === 'admin' && m.active !== false);
+  return admins.length === 1 && admins[0].id === id;
+}
+
 export async function remove(id) {
+  if (isLastAdmin(id)) throw new Error('Ini satu-satunya Admin aktif dan tidak bisa dihapus.');
   if (store.find('activities', (a) => a.memberId === id)) throw new Error('Member masih punya activity. Nonaktifkan saja.');
   return store.remove('members', id);
 }

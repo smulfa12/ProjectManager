@@ -103,7 +103,10 @@ Project Supabase: **ProjectManager_** (semua tabel berawalan `pm_`).
 3. **Project Settings → API**: salin **Project URL** dan kunci **anon / publishable**, isi ke `service/supabase.config.js`.
 4. Login → **Setting → User & Client** → tambahkan diri Anda sebagai **Admin** (email sama dengan akun login),
    lalu tambahkan user lain & centang client yang mereka handle.
-   *Selama belum ada user Admin, semua akun yang login dianggap admin (untuk setup awal).*
+   *Selama belum ada user Admin, semua akun yang login dianggap admin (untuk setup awal). Setelah ada Admin,
+   jalankan migrasi berikutnya sampai `028_pengetatan_akses.sql`, yang menghapus aturan setup awal ini.*
+5. **Authentication → Sign In / Providers**: matikan *Allow new users to sign up* (akun dibuat admin lewat langkah 2),
+   pastikan *Confirm email* & *Secure email change* aktif.
 
 ### Hak akses (Row Level Security)
 | Role | Akses |
