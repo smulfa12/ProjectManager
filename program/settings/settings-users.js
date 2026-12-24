@@ -80,7 +80,7 @@ export function renderUsers(el) {
           <h3>👥 User & Client yang di-handle</h3>
           <button class="btn btn--primary btn--sm" data-new>+ User</button>
         </div>
-        ${store.mode() === 'cloud' && !list.some((m) => m.role === 'admin' && m.active !== false) ? '<div class="alert alert--warn">⚠️ Belum ada user ber-role <b>Admin</b>. Selama itu semua akun yang login dianggap admin. Tambahkan diri Anda sebagai Admin (email sama dengan akun login).</div>' : ''}
+        ${store.mode() === 'cloud' && !list.some((m) => m.role === 'admin' && m.active !== false) ? '<div class="alert alert--warn">⚠️ Belum ada user ber-role <b>Admin</b> yang aktif. Tambahkan diri Anda sebagai Admin (email sama dengan akun login) sebelum menjalankan migrasi 028 — setelah migrasi itu, akses admin hanya dari daftar user ini.</div>' : ''}
         ${list.length ? `
         <div class="table-wrap">
           <table class="table matrix">
