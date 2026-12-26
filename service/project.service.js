@@ -146,6 +146,9 @@ export async function recalcSla(clientId) {
   return n;
 }
 
+/** Kolom keuangan project (hanya Admin / PM yang bisa mengubah). */
+export const FINANCE = ['costType', 'mandays', 'mandaysDetail', 'priceTcv', 'revenue', 'entertainCost', 'overheadCost', 'grossProfit'];
+
 export async function save(id, input, note = '') {
   const data = clean(input);
   if (!data.clientId) throw new Error('Client wajib dipilih');
@@ -156,6 +159,11 @@ export async function save(id, input, note = '') {
   // Free Mandays / Waived: Gross Profit tidak dihitung (tidak minus)
   if (data.costType && data.costType !== 'Cost') data.grossProfit = 0;
   applySla(data, id ? get(id) : null);
+  // data keuangan hanya Admin / PM (dijaga juga di database, migrasi 029)
+  if (!auth.canFinance()) {
+    const before = id ? get(id) : null;
+    FINANCE.forEach((k) => (data[k] = before ? before[k] : k === 'costType' ? (master.isNoCost(data.type) ? '' : data.costType || 'Cost') : k === 'mandaysDetail' ? {} : 0));
+  }
 
   if (!id) {
     data.code = data.code || nextCode(data.date || today());

@@ -150,7 +150,17 @@ export async function move(id, status) {
   return row;
 }
 
-export const remove = (id) => store.remove('activities', id);
+/** Boleh menghapus activity? Pemiliknya (yang di-assign), PM, atau Admin. (database: migrasi 029) */
+export function canDelete(a) {
+  if (!a) return false;
+  if (auth.isAdmin() || auth.currentMember()?.role === 'pm') return true;
+  return Boolean(auth.currentMember() && a.memberId === auth.currentMember().id);
+}
+
+export async function remove(id) {
+  if (!canDelete(store.get('activities', id))) throw new Error('Activity hanya bisa dihapus oleh yang di-assign, PM, atau Admin');
+  return store.remove('activities', id);
+}
 
 /** Jenis activity untuk alokasi default workload. */
 export function workloadKind(a) {

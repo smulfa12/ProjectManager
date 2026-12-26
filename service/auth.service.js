@@ -68,6 +68,13 @@ export function isAdmin() {
   return isRealAdmin();
 }
 
+/** Boleh mengubah data keuangan project (mandays, harga, revenue, GP)? Admin & PM. (database: migrasi 029) */
+export function canFinance() {
+  if (isAdmin()) return true;
+  const me = currentMember();
+  return Boolean(me && me.active !== false && me.role === 'pm');
+}
+
 export const roleLabel = () => (isAdmin() ? 'Admin' : currentMember()?.role === 'pm' ? 'Project Manager' : 'Member');
 
 /** Daftar id client yang boleh dilihat user ini. */

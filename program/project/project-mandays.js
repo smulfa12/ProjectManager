@@ -22,7 +22,7 @@ export function tabMandays(el, p, redraw) {
     <section class="card">
       <div class="card__head">
         <h3>💰 Mandays berlaku ${cur ? `<span class="badge tone-purple">${esc(cur.label)}</span> <span class="muted small">${dateLabel(cur.date)}</span>` : ''}</h3>
-        <button class="btn btn--primary btn--sm" data-md-add>${cur ? '+ Revisi / Nego mandays' : '+ Isi rincian mandays'}</button>
+        ${auth.canFinance() ? `<button class="btn btn--primary btn--sm" data-md-add>${cur ? '+ Revisi / Nego mandays' : '+ Isi rincian mandays'}</button>` : '<span class="muted small">🔒 Mandays diubah oleh Admin / PM</span>'}
       </div>
       ${cur
         ? `<div class="table-wrap"><table class="table table--compact">
@@ -47,7 +47,7 @@ export function tabMandays(el, p, redraw) {
                   <td class="num"><b>${number(r.total)}</b></td>
                   <td class="num ${diff < 0 ? 'text-green' : diff > 0 ? 'text-red' : ''}">${i ? (diff > 0 ? '+' : '') + number(diff) : '-'}</td>
                   <td class="small">${esc(r.note || '')}</td><td class="small muted">${esc(r.byEmail || '')}</td>
-                  <td>${auth.isAdmin() || r.byEmail === auth.currentUser()?.email ? `<button class="btn btn--icon btn--ghost btn--sm" data-md-del="${esc(r.id)}" title="Hapus revisi">✕</button>` : ''}</td></tr>`;
+                  <td>${auth.canFinance() && (auth.isAdmin() || r.byEmail === auth.currentUser()?.email) ? `<button class="btn btn--icon btn--ghost btn--sm" data-md-del="${esc(r.id)}" title="Hapus revisi">✕</button>` : ''}</td></tr>`;
               })
               .join('')}</tbody>
           </table></div>`
@@ -62,7 +62,7 @@ export function tabMandays(el, p, redraw) {
       await attempt(() => sdlc.generate(projects.get(p.id), { reset: true }), 'Timeline disesuaikan dengan mandays');
     }
   };
-  el.querySelector('[data-md-add]').onclick = () => openMandaysForm(p, async (input) => {
+  if (el.querySelector('[data-md-add]')) el.querySelector('[data-md-add]').onclick = () => openMandaysForm(p, async (input) => {
     await mandays.addRevision(projects.get(p.id), input, save);
     toast(`Mandays ${input.label} disimpan`);
     await applyTimeline();

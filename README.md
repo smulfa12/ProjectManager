@@ -111,8 +111,11 @@ Project Supabase: **ProjectManager_** (semua tabel berawalan `pm_`).
 ### Hak akses (Row Level Security)
 | Role | Akses |
 |---|---|
-| Admin | Semua client, project, activity + menu Setting & ubah harga/free mandays |
-| Project Manager / Member | Hanya client yang dicentang di Setting → User & Client (dijaga di database, bukan hanya disembunyikan) |
+| Admin | Semua client, project, activity + menu Pengaturan & ubah harga client/free mandays |
+| Project Manager | Hanya client yang dicentang di Pengaturan → User & Akses; boleh mengubah **data keuangan project** (mandays, Price TCV, revenue, biaya, GP) & menghapus activity siapa pun di client itu |
+| Member | Hanya client yang dicentang; boleh membuat project, mengubah status/target/catatan & activity, tapi data keuangan project **terkunci**, dan hanya bisa menghapus activity yang di-assign ke dirinya |
+
+Semua batasan di atas dijaga di database (Row Level Security, migrasi 006, 028, 029), bukan hanya disembunyikan di tampilan.
 
 Berlaku untuk **Dashboard, Inquiry Project, List Project, Weekly Meeting, Activity Member, Monitoring Client, History Trend & Reminder**:
 - Member lain hanya terlihat bila meng-handle client yang sama; activity internal (tanpa project) hanya terlihat pemiliknya.

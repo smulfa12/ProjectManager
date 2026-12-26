@@ -70,7 +70,7 @@ export function openActivityForm({ id = '', preset = {}, onSaved } = {}) {
           </div>
         </fieldset>
         <div class="form-actions">
-          ${id ? '<button type="button" class="btn btn--danger-ghost mr-auto" data-del>Hapus</button>' : ''}
+          ${id && activities.canDelete(a) ? '<button type="button" class="btn btn--danger-ghost mr-auto" data-del>Hapus</button>' : ''}
           <button type="button" class="btn btn--ghost" data-cancel>Batal</button>
           <button class="btn btn--primary" type="submit">Simpan</button>
         </div>

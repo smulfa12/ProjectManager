@@ -30,6 +30,7 @@ export const MIGRATIONS = [
   { no: '026', label: 'To-do terlihat per client', check: { table: 'pm_todos', column: 'client_id' } },
   { no: '027', label: 'Penilaian KPI antar rekan', check: { table: 'pm_kpi_reviews' } },
   { no: '028', label: 'Pengetatan akses (keamanan)', check: { rpc: 'pm_is_member' } },
+  { no: '029', label: 'Batasan per role (keuangan & hapus activity)', check: { rpc: 'pm_can_finance' } },
 ];
 export const LATEST = Number(MIGRATIONS[MIGRATIONS.length - 1].no);
 export const fileOf = (no) => `service/database/${no}_*.sql`;
