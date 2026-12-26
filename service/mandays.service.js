@@ -60,6 +60,7 @@ export const nextLabel = (p) => (revisions(p).length ? `Revisi ${revisions(p).le
  * saveProject(patch, note) disediakan pemanggil (project.service.save) agar history project tercatat.
  */
 export async function addRevision(p, { label, date, md, note }, saveProject) {
+  if (!auth.canFinance()) throw new Error('Mandays hanya bisa diubah Admin / PM');
   const clean = Object.fromEntries(PARTS.map((x) => [x.key, num(md?.[x.key])]));
   const total = totalOf(clean);
   if (!total) throw new Error('Isi minimal satu komponen mandays');
@@ -83,6 +84,7 @@ export async function addRevision(p, { label, date, md, note }, saveProject) {
 export async function removeRevision(p, revId, saveProject) {
   const rev = revisions(p).find((r) => r.id === revId);
   if (!rev) return;
+  if (!auth.canFinance()) throw new Error('Mandays hanya bisa diubah Admin / PM');
   if (!auth.isAdmin() && rev.byEmail !== auth.currentUser()?.email) throw new Error('Hanya admin / penginput revisi yang bisa menghapus');
   const list = revisions(p).filter((r) => r.id !== revId);
   await store.update('projects', p.id, { mandaysDetail: { ...(p.mandaysDetail || {}), revisions: list } });

@@ -3,6 +3,7 @@
  * Price TCV, Revenue & Gross Profit dihitung otomatis dari mandays × harga client
  * (bisa diubah manual).
  */
+import * as auth from '../../service/auth.service.js';
 import * as projects from '../../service/project.service.js';
 import * as clients from '../../service/client.service.js';
 import * as master from '../../service/master.service.js';
@@ -101,8 +102,8 @@ export function openProjectForm({ id = '', preset = {}, onSaved, ids } = {}) {
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend>Biaya</legend>
+        <fieldset ${auth.canFinance() ? '' : 'disabled'}>
+          <legend>Biaya${auth.canFinance() ? '' : ' <small class="muted">🔒 hanya Admin / PM yang bisa mengubah</small>'}</legend>
           <div class="form-grid">
             ${field('Cost / Free Mandays', `<select class="input" name="costType">${options(master.COST_TYPES, p.costType, { empty: '-' })}</select>`, 'cost-field')}
             ${field('Mandays', `<input class="input num" name="mandays" type="number" min="0" step="0.5" value="${esc(p.mandays ?? '')}" />`, 'cost-field')}

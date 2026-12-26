@@ -111,8 +111,11 @@ Project Supabase: **ProjectManager_** (semua tabel berawalan `pm_`).
 ### Hak akses (Row Level Security)
 | Role | Akses |
 |---|---|
-| Admin | Semua client, project, activity + menu Setting & ubah harga/free mandays |
-| Project Manager / Member | Hanya client yang dicentang di Setting → User & Client (dijaga di database, bukan hanya disembunyikan) |
+| Admin | Semua client, project, activity + menu Pengaturan & ubah harga client/free mandays |
+| Project Manager | Hanya client yang dicentang di Pengaturan → User & Akses; boleh mengubah **data keuangan project** (mandays, Price TCV, revenue, biaya, GP) & menghapus activity siapa pun di client itu |
+| Member | Hanya client yang dicentang; boleh membuat project, mengubah status/target/catatan & activity, tapi data keuangan project **terkunci**, dan hanya bisa menghapus activity yang di-assign ke dirinya |
+
+Semua batasan di atas dijaga di database (Row Level Security, migrasi 006, 028, 029), bukan hanya disembunyikan di tampilan.
 
 Berlaku untuk **Dashboard, Inquiry Project, List Project, Weekly Meeting, Activity Member, Monitoring Client, History Trend & Reminder**:
 - Member lain hanya terlihat bila meng-handle client yang sama; activity internal (tanpa project) hanya terlihat pemiliknya.
@@ -177,3 +180,19 @@ python3 -m http.server 8080
 
 Buka `http://localhost:8080`. Kalau `supabase.config.js` dikosongkan, aplikasi berjalan dalam **mode lokal**
 (data di browser) dan bisa langsung diisi **data contoh** dari Dashboard / Setting → Data & Koneksi.
+
+## ☁️ Hosting di Cloudflare Pages (repo private)
+
+Untuk repo private (GitHub Pages gratis hanya untuk repo publik). Build hanya menyalin file yang dibutuhkan
+browser ke `dist/` — **migrasi SQL, Edge Function & README tidak ikut ter-publish** — lalu memasang header
+keamanan dari `deploy/_headers` (CSP, anti-iframe, noindex, HSTS).
+
+1. Cloudflare → **Workers & Pages → Create → Pages → Connect to Git** → pilih repo ini.
+2. Build: **Framework preset** `None` · **Build command** `sh deploy/build.sh` · **Build output directory** `dist`.
+3. Setelah link baru jalan: ganti *Site URL* di Supabase → Authentication → URL Configuration, dan
+   *URL aplikasi* di Pengaturan → Reminder → Email otomatis.
+4. Setiap user login ulang & upload ulang template PPT di link baru (tersimpan per browser / per alamat).
+5. Baru jadikan repo private (GitHub → Settings → Danger Zone).
+
+Coba build di komputer sendiri: `sh deploy/build.sh` lalu `cd dist && python3 -m http.server 8080`.
+Menambah file baru di root aplikasi? Tambahkan juga ke `deploy/build.sh`.
