@@ -57,8 +57,8 @@ export function renderMaster(el) {
         <section class="card">
           <div class="card__head"><h3>🔗 Link Jira</h3></div>
           <form class="form" data-links>
-            <label class="field"><span>URL dasar tiket (No Jira BV- ditambahkan di belakang)</span><input class="input" name="jiraUrl" value="${esc(master.links().jiraUrl)}" /></label>
-            <p class="muted small">Contoh: No Jira <b>BV-4994</b> → ${esc(master.links().jiraUrl.replace(/\/?$/, '/'))}BV-4994. Tiket Channel / lainnya tidak diberi link.</p>
+            <label class="field"><span>URL dasar tiket (No Jira BV- ditambahkan di belakang)</span><input class="input" name="jiraUrl" value="${esc(master.links().jiraUrl)}" placeholder="https://perusahaan.atlassian.net/servicedesk/customer/portal/1/" /></label>
+            <p class="muted small">${master.links().jiraUrl ? `Contoh: No Jira <b>BV-4994</b> → ${esc(master.links().jiraUrl.replace(/\/?$/, '/'))}BV-4994.` : '⚠️ Belum diisi — No Jira belum bisa diklik.'} Tiket Channel / lainnya tidak diberi link.</p>
             <div class="form-actions"><button class="btn btn--primary btn--sm">Simpan</button></div>
           </form>
         </section>

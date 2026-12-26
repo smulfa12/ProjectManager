@@ -7,7 +7,10 @@
  *
  * rows = array of object (kunci = judul kolom). Nilai Date → sel tanggal Excel.
  */
-const SRC = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+// SheetJS 0.20.3 dari CDN resminya (versi perbaikan celah keamanan tidak lagi dirilis di npm / jsDelivr)
+const SRC = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+// SRI: browser menolak file bila isinya berbeda dari versi resmi (CDN disusupi)
+const SRI = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
 let loading = null;
 
 export function load() {
@@ -16,6 +19,8 @@ export function load() {
     loading = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = SRC;
+      s.integrity = SRI;
+      s.crossOrigin = 'anonymous';
       s.onload = () => resolve(window.XLSX);
       s.onerror = () => {
         loading = null;

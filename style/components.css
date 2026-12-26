@@ -329,3 +329,7 @@ tr[data-open] { cursor: pointer; }
   .table--stack td.nowrap { white-space: normal; }
   .table--stack td.actions:not(:has(*)) { display: none; }
 }
+
+/* tombol yang tampil seperti link (pengganti <a href="javascript:…">) */
+.btn-link { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); cursor: pointer; text-decoration: underline; }
+.btn-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
