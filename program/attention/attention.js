@@ -170,8 +170,8 @@ export default {
         </div>
         ${rows.length ? `<div class="sug-list">${shown.map((s, i) => sugItem(s, i)).join('')}</div>` : `<p class="muted small">✅ Tidak ada saran${rule ? ' untuk kategori ini' : ''}.</p>`}
         <div class="row-between small muted sug-foot">
-          <span>${rows.length > shown.length ? `<a href="javascript:void 0" data-sug-all>Tampilkan semua (${rows.length})</a>` : ''}</span>
-          <span>${hidden ? `${hidden} saran diabaikan · <a href="javascript:void 0" data-sug-reset>tampilkan lagi</a>` : ''}</span>
+          <span>${rows.length > shown.length ? `<button type="button" class="btn-link" data-sug-all>Tampilkan semua (${rows.length})</button>` : ''}</span>
+          <span>${hidden ? `${hidden} saran diabaikan · <button type="button" class="btn-link" data-sug-reset>tampilkan lagi</button>` : ''}</span>
         </div>`}`;
       const save = () => sessionStorage.setItem(KEY, JSON.stringify(f));
       sugEl.querySelector('[data-sug-toggle]').onclick = () => ((f.sugOpen = f.sugOpen === false), save(), drawSug());

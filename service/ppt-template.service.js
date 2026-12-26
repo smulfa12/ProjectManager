@@ -3,6 +3,8 @@
  * dan muat library JSZip dari CDN saat dibutuhkan.
  */
 const SRC = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+// SRI: browser menolak file bila isinya berbeda dari versi resmi (CDN disusupi)
+const SRI = 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG';
 let loading = null;
 export function loadZip() {
   if (window.JSZip) return Promise.resolve(window.JSZip);
@@ -10,6 +12,8 @@ export function loadZip() {
     loading = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = SRC;
+      s.integrity = SRI;
+      s.crossOrigin = 'anonymous';
       s.onload = () => resolve(window.JSZip);
       s.onerror = () => {
         loading = null;

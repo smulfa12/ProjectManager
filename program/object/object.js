@@ -96,7 +96,7 @@ function tabLatest(el, f, save) {
           }).join('')}</tbody>
         </table>
       </div>
-      ${rows.length > shown.length ? `<p class="small muted">Menampilkan ${number(shown.length)} dari ${number(rows.length)} · <a href="javascript:void 0" data-all>tampilkan semua</a></p>` : ''}`}
+      ${rows.length > shown.length ? `<p class="small muted">Menampilkan ${number(shown.length)} dari ${number(rows.length)} · <button type="button" class="btn-link" data-all>tampilkan semua</button></p>` : ''}`}
     </div>`;
   el.querySelectorAll('[data-lf]').forEach((inp) =>
     inp.addEventListener(inp.tagName === 'INPUT' ? 'input' : 'change', () => {
