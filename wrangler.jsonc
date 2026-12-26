@@ -1,0 +1,14 @@
+// Konfigurasi Cloudflare Workers (static assets) — aplikasi ini murni file statis, tanpa kode Worker.
+// `wrangler deploy` menjalankan build.command dulu (menyiapkan dist/), jadi di dashboard cukup
+// Deploy command `npx wrangler deploy` (default); Build command boleh dikosongkan.
+// "name" harus sama dengan nama Worker di dashboard Cloudflare.
+{
+  "name": "projectmanager",
+  "compatibility_date": "2026-12-01",
+  "build": {
+    "command": "sh deploy/build.sh"
+  },
+  "assets": {
+    "directory": "./dist/"
+  }
+}
