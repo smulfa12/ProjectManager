@@ -3,3 +3,6 @@
 *import*.sql
 *.xlsx
 *.csv
+
+# hasil build Cloudflare Pages (deploy/build.sh)
+dist/
