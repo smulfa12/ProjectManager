@@ -27,7 +27,8 @@ export const DEFAULTS = {
   // status yang boleh mengubah Target di Weekly Meeting
   'pm.targetStatuses': ['Requirement Gathering', 'Under Development', 'SIT In Progress'],
   'pm.finance': { costPerMandays: 1500000, codePrefix: 'PRJ' },
-  'pm.links': { jiraUrl: 'https://bvhelpdesk.atlassian.net/servicedesk/customer/portal/2/' },
+  // URL Jira diisi admin di Pengaturan → Master Data (tersimpan di database, bukan di kode yang publik)
+  'pm.links': { jiraUrl: '' },
   'pm.reminder': { enabled: true, time: '07:30', cc: '', appUrl: '' },
   // alokasi default (jam/hari) activity tanpa Alokasi / Estimasi jam, per jenis — untuk %workload
   'pm.workload': { step: 8, project: 8, maintenance: 2, internal: 2, sla: 8 },
