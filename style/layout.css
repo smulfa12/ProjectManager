@@ -78,21 +78,37 @@ body.auth-page .main, body.booting .main { margin-left: 0; }
 /* ===== Navigasi bawah (HP) ===== */
 .bottom-nav { display: none; }
 @media (max-width: 900px) {
+  /* gaya kaca (glassy): melayang, tembus pandang + blur */
   .bottom-nav {
-    display: grid; grid-template-columns: repeat(5, 1fr);
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-    background: var(--surface); border-top: 1px solid var(--line);
-    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-    box-shadow: 0 -4px 14px rgba(31, 29, 77, 0.06);
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+    position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30;
+    padding: 6px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow: 0 10px 30px rgba(31, 29, 77, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .bottom-nav {
+      background: rgba(255, 255, 255, 0.55);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      backdrop-filter: blur(18px) saturate(180%);
+    }
   }
   .bottom-nav a, .bottom-nav button {
     all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px;
-    padding: 5px 2px; border-radius: 8px; font-size: 10.5px; font-weight: 600; color: var(--muted); cursor: pointer; text-align: center;
+    padding: 6px 2px; border-radius: 18px; font-size: 10.5px; font-weight: 600; color: var(--muted); cursor: pointer; text-align: center;
+    transition: background 0.15s, color 0.15s;
+    -webkit-tap-highlight-color: transparent;
   }
-  .bottom-nav span { font-size: 19px; line-height: 1.2; }
-  .bottom-nav .on { color: var(--primary); background: var(--primary-soft); }
+  .bottom-nav span { font-size: 19px; line-height: 1.2; transition: transform 0.15s; }
+  .bottom-nav .on { color: var(--primary); background: rgba(255, 255, 255, 0.9); box-shadow: 0 2px 8px rgba(75, 73, 172, 0.15); }
+  .bottom-nav .on span { transform: translateY(-1px) scale(1.08); }
   body.auth-page .bottom-nav, body.booting .bottom-nav { display: none; }
-  .app { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .app { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  /* menu samping di HP: sisakan ruang untuk navigasi bawah supaya info user & tombol Keluar terlihat */
+  .sidebar { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .nav-search kbd { display: none; }
 }
 .userbox__actions { display: flex; gap: 6px; flex-wrap: wrap; }
-@media (max-width: 900px) { .toast { bottom: calc(78px + env(safe-area-inset-bottom)) !important; } }
+@media (max-width: 900px) { .toast { bottom: calc(92px + env(safe-area-inset-bottom)) !important; } }
