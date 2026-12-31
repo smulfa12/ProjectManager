@@ -39,6 +39,10 @@ export function openReminderPopup({ onChange } = {}) {
       ${list('⏰ Terlambat', 'red', r.overdue)}
       ${list('🔄 Sedang dikerjakan', 'amber', r.progress)}
       ${(() => {
+        const nw = inapp.newTodos();
+        return nw.length ? `<div class="rem-list"><div class="rem-list__head tone-amber">✋ To-do baru dari rekan <b>${nw.length}</b></div><ul>${nw.map((t) => `<li><span>${esc(t.title)}</span><small class="muted">dari ${esc(store.get('members', t.memberId)?.name || '-')}${t.dueDate ? ` · ${dateLabel(t.dueDate)}` : ''}</small></li>`).join('')}</ul></div>` : '';
+      })()}
+      ${(() => {
         const td = todos.overdue().concat(todos.dueOn(r.date));
         return td.length ? `<div class="rem-list"><div class="rem-list__head tone-purple">☑️ To-do saya <b>${td.length}</b></div><ul>${td.map((t) => `<li><span>${esc(t.title)}</span><small class="muted">${t.dueDate < r.date ? `<span class="text-red">terlambat · ${dateLabel(t.dueDate)}</span>` : 'hari ini'}</small></li>`).join('')}</ul></div>` : '';
       })()}
@@ -53,8 +57,10 @@ export function openReminderPopup({ onChange } = {}) {
         <button class="btn btn--primary" data-read>${read ? 'Tutup' : '✓ Sudah dibaca'}</button>
       </div>`,
   });
+  const fresh = inapp.newTodos();
   const done = async () => {
     modal.close();
+    if (fresh.length) await todos.markSeen(fresh).catch((err) => console.warn('Gagal menandai to-do dilihat', err));
     if (!read) {
       try {
         await inapp.markRead();

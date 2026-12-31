@@ -6,6 +6,9 @@
  *    Dibatasi juga di database / RLS (migrasi 025 & 026).
  *  - Input cepat: "Telpon PIC bank #BV-5600 besok" → tanggal & project dikenali dari kalimat.
  *  - To-do bisa dijadikan activity; to-do ikut dianggap selesai saat activity-nya Done.
+ *  - Assign: "@afifah" → to-do dikerjakan Afifah (assigneeId). Muncul di To-do saya penerima
+ *    ("dari …") & pembuat ("→ …"). Penerima hanya bisa centang selesai / tunda tanggal; pembuat
+ *    mengubah isi, penerima & menghapus (dijaga juga di database, migrasi 030).
  *  - Baris dengan fuKey = penanda "Sudah di-follow up" untuk item follow up otomatis:
  *    item disembunyikan sampai snoozeUntil, atau muncul lagi bila jadi lebih mendesak.
  */
@@ -22,10 +25,54 @@ const me = () => auth.realMember();
 /** Sedang "lihat sebagai" user lain → to-do pribadi tidak ditampilkan. */
 export const viewingOther = () => Boolean(auth.currentMember() && auth.currentMember().id !== auth.realMember()?.id);
 
+/** To-do milik saya: yang saya buat + yang di-assign ke saya. */
 const mine = () => {
   const m = me();
-  return m && !viewingOther() ? store.filter('todos', (t) => t.memberId === m.id) : [];
+  return m && !viewingOther() ? store.filter('todos', (t) => t.memberId === m.id || (t.assigneeId === m.id && !t.fuKey)) : [];
 };
+
+/* ---------- Assign ---------- */
+
+/** Yang harus mengerjakan: penerima, atau pembuatnya sendiri. */
+export const responsible = (t) => t.assigneeId || t.memberId;
+/** Saya pembuat to-do ini? (boleh mengubah semuanya) */
+export const isOwner = (t) => Boolean(t && me() && t.memberId === me().id);
+/** To-do dari orang lain yang di-assign ke saya. */
+export const isFromOther = (t) => Boolean(t && me() && t.assigneeId === me().id && t.memberId !== me().id);
+/** To-do saya yang di-assign ke orang lain. */
+export const isToOther = (t) => Boolean(t && t.assigneeId && isOwner(t) && t.assigneeId !== me().id);
+/** Database sudah mendukung assign? (migrasi 030) */
+export const assignAvailable = () => store.mode() === 'local' || !db.missingColumns.has('todos.assigneeId');
+
+/** Member yang bisa dipilih sebagai penerima: semua user aktif. */
+export const assignees = () => store.filter('members', (m) => m.active !== false && m.name).sort((a, b) => a.name.localeCompare(b.name));
+/** Nama panggilan untuk @: bagian depan email, atau nama depan. */
+export const handleOf = (m) => String((m.email || '').split('@')[0] || m.name.split(/\s+/)[0]).toLowerCase();
+const flat = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** "@afifah" → member. Cocok dengan email depan, nama depan, nama tanpa spasi, atau awalan yang unik. */
+export function findMember(q) {
+  q = String(q || '').toLowerCase().replace(/[.,;:!?]+$/, '');
+  if (!q) return null;
+  const all = assignees();
+  const one = (list) => (list.length === 1 ? list[0] : null);
+  return (
+    one(all.filter((m) => handleOf(m) === q)) ||
+    one(all.filter((m) => m.name.split(/\s+/)[0].toLowerCase() === q)) ||
+    one(all.filter((m) => flat(m.name) === flat(q))) ||
+    one(all.filter((m) => [handleOf(m), m.name.toLowerCase(), ...m.name.toLowerCase().split(/\s+/)].some((v) => v.startsWith(q))))
+  );
+}
+
+/** To-do baru dari rekan yang belum saya lihat (untuk lonceng). */
+export const newAssigned = () => mine().filter((t) => isFromOther(t) && !t.seenAt && !isDone(t));
+
+/** Tandai to-do dari rekan sudah dilihat. */
+export async function markSeen(list = newAssigned()) {
+  if (viewingOther() || !list.length) return;
+  const at = new Date().toISOString();
+  for (const t of list) await store.update('todos', t.id, { seenAt: at });
+}
 
 /** Selesai = dicentang, atau activity hasil to-do ini sudah Done. */
 export function doneAt(t) {
@@ -65,8 +112,9 @@ export function groups() {
 }
 
 /** To-do belum selesai yang jatuh tempo pada tanggal (default: hari ini & terlambat). */
-export const dueOn = (d) => list().filter((t) => !isDone(t) && t.dueDate === d);
-export const overdue = () => list().filter((t) => !isDone(t) && t.dueDate && t.dueDate < today());
+const myJob = (t) => responsible(t) === me()?.id;
+export const dueOn = (d) => list().filter((t) => myJob(t) && !isDone(t) && t.dueDate === d);
+export const overdue = () => list().filter((t) => myJob(t) && !isDone(t) && t.dueDate && t.dueDate < today());
 
 /** To-do terlihat tim? (ber-client & bukan penanda follow up) */
 export const isShared = (t) => Boolean(t.clientId) && !t.fuKey;
@@ -78,7 +126,7 @@ export const isShared = (t) => Boolean(t.clientId) && !t.fuKey;
 export function team({ clientId = '', memberId = '' } = {}) {
   const t0 = today();
   return store
-    .filter('todos', (t) => isShared(t) && auth.canClient(t.clientId) && (!clientId || t.clientId === clientId) && (!memberId || t.memberId === memberId))
+    .filter('todos', (t) => isShared(t) && auth.canClient(t.clientId) && (!clientId || t.clientId === clientId) && (!memberId || responsible(t) === memberId))
     .filter((t) => !isDone(t) || doneDay(t) >= t0)
     .sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
 }
@@ -104,6 +152,7 @@ export function parse(text) {
   let dueDate = '';
   let projectId = '';
   let clientId = '';
+  let assigneeId = '';
   const take = (re, fn) => {
     const m = s.match(re);
     if (!m) return;
@@ -128,6 +177,14 @@ export function parse(text) {
     tokens.push({ kind: 'client', label: c.code });
     return c.id;
   });
+  // @nama
+  take(/\s@([\w.-]+)/, (m) => {
+    const mem = findMember(m[1]);
+    if (!mem) return '';
+    assigneeId = mem.id;
+    tokens.push({ kind: 'member', label: mem.name });
+    return mem.id;
+  });
   const setDate = (d, label) => {
     dueDate = d;
     tokens.push({ kind: 'date', label });
@@ -149,7 +206,7 @@ export function parse(text) {
       if (!m[3] && d < t0) d = `${yy + 1}${d.slice(4)}`; // 5/1 di bulan Desember → tahun depan
       return setDate(d, m[0].trim());
     });
-  return { title: s.replace(/\s+/g, ' ').trim(), dueDate, projectId, clientId, tokens };
+  return { title: s.replace(/\s+/g, ' ').trim(), dueDate, projectId, clientId, assigneeId, tokens };
 }
 
 /* ---------- Simpan ---------- */
@@ -165,25 +222,44 @@ function requireMe() {
 /** Client to-do: dari project bila ada, selain itu client yang dipilih. */
 const clientFor = (projectId, clientId) => (projectId ? projects.get(projectId)?.clientId || clientId || '' : clientId || '');
 
-export async function add({ title, dueDate = '', projectId = '', clientId = '', activityId = '' }) {
+const checkAssignee = (id) => {
+  if (!id) return '';
+  const mem = store.get('members', id);
+  if (!mem || mem.active === false) throw new Error('Penerima to-do tidak ditemukan / tidak aktif');
+  return id === me()?.id ? '' : id;
+};
+
+export async function add({ title, dueDate = '', projectId = '', clientId = '', activityId = '', assigneeId = '' }) {
   const m = requireMe();
   title = String(title || '').trim();
   if (!title) throw new Error('Tulis to-do-nya dulu');
-  return store.add('todos', { memberId: m.id, title, dueDate: dueDate || '', projectId: projectId || '', clientId: clientFor(projectId, clientId), activityId: activityId || '', pinned: false, doneAt: '', fuKey: '', snoozeUntil: '' });
+  const to = checkAssignee(assigneeId);
+  const row = await store.add('todos', { memberId: m.id, assigneeId: to, title, dueDate: dueDate || '', projectId: projectId || '', clientId: clientFor(projectId, clientId), activityId: activityId || '', pinned: false, doneAt: '', seenAt: '', fuKey: '', snoozeUntil: '' });
+  if (to && !assignAvailable()) throw new Error('To-do tersimpan untuk Anda, tapi belum bisa di-assign: admin perlu menjalankan migrasi 030');
+  return row;
 }
+
+/** Kolom yang boleh diubah penerima (bukan pembuat). */
+const ASSIGNEE_FIELDS = ['doneAt', 'dueDate', 'seenAt'];
 
 export async function update(id, patch) {
   requireMe();
+  const cur = store.get('todos', id);
+  if (cur && !isOwner(cur)) {
+    if (!isFromOther(cur)) throw new Error('To-do ini milik user lain');
+    if (Object.keys(patch).some((k) => !ASSIGNEE_FIELDS.includes(k))) throw new Error('To-do dari rekan hanya bisa dicentang selesai atau dipindah tanggalnya — ubah lainnya oleh pembuatnya');
+  }
   const data = { ...patch };
+  if ('assigneeId' in data) data.assigneeId = checkAssignee(data.assigneeId);
+  if ('assigneeId' in data && data.assigneeId !== cur?.assigneeId) data.seenAt = '';
   if ('title' in data) {
     data.title = String(data.title || '').trim();
     if (!data.title) throw new Error('To-do tidak boleh kosong');
   }
   if ('pinned' in data) data.pinned = Boolean(data.pinned);
   if ('projectId' in data || 'clientId' in data) {
-    const cur = store.get('todos', id) || {};
-    const pid = 'projectId' in data ? data.projectId : cur.projectId;
-    data.clientId = clientFor(pid, 'clientId' in data ? data.clientId : cur.clientId);
+    const pid = 'projectId' in data ? data.projectId : cur?.projectId;
+    data.clientId = clientFor(pid, 'clientId' in data ? data.clientId : cur?.clientId);
   }
   return store.update('todos', id, data);
 }
@@ -191,10 +267,15 @@ export async function update(id, patch) {
 /** Centang / batal centang. Batal centang to-do yang selesai lewat activity → lepas kaitannya. */
 export function toggle(t) {
   if (isDone(t)) return update(t.id, t.doneAt ? { doneAt: '' } : { activityId: '' });
-  return update(t.id, { doneAt: new Date().toISOString() });
+  const at = new Date().toISOString();
+  return update(t.id, isFromOther(t) && !t.seenAt ? { doneAt: at, seenAt: at } : { doneAt: at });
 }
 
-export const remove = (id) => store.remove('todos', id);
+export function remove(id) {
+  const t = store.get('todos', id);
+  if (t && !isOwner(t)) throw new Error('To-do hanya bisa dihapus oleh pembuatnya');
+  return store.remove('todos', id);
+}
 
 /** Pindah ke hari kerja berikutnya. */
 export const postpone = (t) => update(t.id, { dueDate: nextWorkday(addDays(today(), 1)) });

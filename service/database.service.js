@@ -71,8 +71,8 @@ export const TABLES = {
   },
   todos: {
     table: 'pm_todos',
-    optional: true, // migrasi 025/026 — RLS: milik sendiri + to-do ber-client yang client-nya di-handle
-    columns: ['id', 'memberId', 'title', 'dueDate', 'projectId', 'clientId', 'doneAt', 'pinned', 'activityId', 'fuKey', 'fuSeverity', 'snoozeUntil', 'createdAt', 'updatedAt'],
+    optional: true, // migrasi 025/026/030 — RLS: pembuat, penerima (@nama) + to-do ber-client yang client-nya di-handle
+    columns: ['id', 'memberId', 'assigneeId', 'title', 'dueDate', 'projectId', 'clientId', 'doneAt', 'seenAt', 'pinned', 'activityId', 'fuKey', 'fuSeverity', 'snoozeUntil', 'createdAt', 'updatedAt'],
   },
   kpiReviews: {
     table: 'pm_kpi_reviews',
@@ -113,7 +113,7 @@ export function cleanValue(v) {
 }
 
 /** Kolom opsional (migrasi baru) yang belum ada di database → tidak dikirim. */
-const OPTIONAL_COLUMNS = { projects: ['holds'], activities: ['allocHours'], todos: ['clientId'], members: ['kpiMenu'] };
+const OPTIONAL_COLUMNS = { projects: ['holds'], activities: ['allocHours'], todos: ['clientId', 'assigneeId', 'seenAt'], members: ['kpiMenu'] };
 export const missingColumns = new Set();
 
 export function toRow(key, obj) {

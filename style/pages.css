@@ -489,3 +489,9 @@ tr.is-muted td b { font-weight: 500; }
   .kpi-pick button { font-size: 26px; min-width: 38px; }
 }
 .kpi-cedit .input--sm { width: 100%; min-width: 0; }
+
+/* To-do: saran @nama (assign ke rekan) */
+.todo-ac { display: flex; flex-direction: column; margin: 2px 0 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-pop); max-width: 420px; }
+.todo-ac.hidden { display: none; }
+.todo-ac button { all: unset; box-sizing: border-box; padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+.todo-ac button:hover, .todo-ac button.on { background: var(--primary-soft); }
