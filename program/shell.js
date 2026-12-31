@@ -35,6 +35,9 @@ export const MENU = [
 /** Menu boleh tampil / dibuka? Setting: admin. Penilaian KPI: admin + user yang dicentang "Menu KPI". */
 export const menuAllowed = (m) => (!m?.admin || auth.isAdmin()) && (!m?.kpi || kpi.canUseMenu());
 
+/** Halaman tanpa menu: login & buat password baru. */
+const isAuthPath = (path) => path === '/login' || path === '/reset-password';
+
 export function canOpen(path) {
   return menuAllowed(MENU.find((m) => m.path !== '/' && (path === m.path || path.startsWith(m.path + '/'))));
 }
@@ -74,7 +77,7 @@ function bell() {
 
 /** Pop-up reminder otomatis sekali sehari (setelah halaman tampil). */
 function autoReminder(path) {
-  if (path === '/login' || !auth.currentUser() || !inapp.shouldAutoShow()) return;
+  if (isAuthPath(path) || !auth.currentUser() || !inapp.shouldAutoShow()) return;
   inapp.markShown();
   setTimeout(() => {
     if (!document.querySelector('.modal--open')) openReminderPopup({ onChange: renderUser });
@@ -163,7 +166,7 @@ export function setupShell() {
 
 /** Tandai menu aktif & sesuaikan dengan role user. Dipanggil setiap pindah halaman. */
 export function highlightNav(path) {
-  document.body.classList.toggle('auth-page', path === '/login');
+  document.body.classList.toggle('auth-page', isAuthPath(path));
   document.body.classList.remove('nav-open');
   const active = MENU.find((m) => m.path !== '/' && (path === m.path || path.startsWith(m.path + '/')))?.section || 'dashboard';
   document.querySelectorAll('[data-nav] a').forEach((a) => {
@@ -187,7 +190,7 @@ export function highlightNav(path) {
 /** Admin: sekali per sesi — migrasi database belum dijalankan & backup lebih dari 7 hari. */
 let adminChecked = false;
 function adminNotice(path) {
-  if (adminChecked || path === '/login' || !auth.currentUser() || !auth.isAdmin() || auth.viewAsMember() || store.mode() !== 'cloud') return;
+  if (adminChecked || isAuthPath(path) || !auth.currentUser() || !auth.isAdmin() || auth.viewAsMember() || store.mode() !== 'cloud') return;
   adminChecked = true;
   setTimeout(async () => {
     const miss = await dbcheck.pending().catch(() => []);
@@ -200,7 +203,7 @@ function adminNotice(path) {
 
 /** Notifikasi cuti baru rekan terkait (satu tim / client / project), sekali per cuti per browser. */
 function leaveNotice(path) {
-  if (path === '/login' || !auth.currentUser() || auth.viewAsMember()) return;
+  if (isAuthPath(path) || !auth.currentUser() || auth.viewAsMember()) return;
   const fresh = leaves.takeNew(auth.currentMember());
   fresh.slice(0, 3).forEach((l, i) => {
     const t = leaves.typeOf(l.type);

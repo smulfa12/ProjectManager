@@ -14,7 +14,7 @@ import { setupShell, highlightNav, canOpen } from './program/shell.js';
 import { autoCombo } from './service/combo.service.js';
 
 // Login
-import login from './program/login.js';
+import login, { resetPassword, LOGIN_MSG_KEY } from './program/login.js';
 import dashboard from './program/dashboard/dashboard.js';
 import projectDetail from './program/project/project-detail.js';
 import meeting from './program/meeting/meeting.js';
@@ -28,7 +28,7 @@ import kpiPage from './program/kpi/kpi.js';
 // Menu gabungan (Kalender + Cuti, Project + Inquiry, Laporan + Tren) & alamat lama
 import { calendarHub, projectHub, reportHub, redirects } from './program/hubs.js';
 
-const MODULES = [login, dashboard, projectHub, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, attentionPage, objectPage, calendarHub, reportHub, kpiPage, settings, ...redirects];
+const MODULES = [login, resetPassword, dashboard, projectHub, projectDetail, meeting, activityBoard, clientMonitoring, clientDetail, attentionPage, objectPage, calendarHub, reportHub, kpiPage, settings, ...redirects];
 
 setupShell();
 // dropdown dengan banyak pilihan (project/No Jira, client, member, …) bisa dicari di semua menu
@@ -53,11 +53,26 @@ const router = createRouter({
 });
 MODULES.forEach((m) => router.register(m));
 
+// Link dari email "Lupa password": #access_token=…&type=recovery (sesi dibaca Supabase saat initAuth),
+// atau #error=…&error_description=… bila link kedaluwarsa / sudah dipakai
+const authHash = location.hash;
+const fromRecovery = /[#&]type=recovery/.test(authHash);
+const authError = /[#&]error_description=/.test(authHash);
+
 // Muat sesi & data (Supabase / lokal) lalu tampilkan halaman pertama
 try {
   await initAuth({ onRemoteChange: (change) => router.refreshInBackground(isUserBusy, change) });
 } catch (err) {
   console.error('Gagal memuat data', err);
+}
+if (fromRecovery || authError || /[#&]access_token=/.test(authHash)) {
+  const target = fromRecovery && !needsLogin() ? '/reset-password' : '/login';
+  if (target === '/login' && (authError || fromRecovery)) {
+    try {
+      sessionStorage.setItem(LOGIN_MSG_KEY, 'Link reset password tidak valid atau sudah kedaluwarsa. Klik "Lupa password?" untuk meminta link baru.');
+    } catch { /* abaikan */ }
+  }
+  history.replaceState(null, '', `${location.pathname}${location.search}#${target}`);
 }
 document.body.classList.remove('booting');
 router.start();
