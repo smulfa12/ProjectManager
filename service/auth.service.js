@@ -116,6 +116,18 @@ export async function login(email, password) {
   await afterLogin();
 }
 
+/** Lupa password: kirim link reset ke email. Link kembali ke alamat aplikasi ini. */
+export async function sendPasswordReset(email) {
+  if (store.mode() !== 'cloud') throw new Error('Mode lokal tidak memakai akun & email');
+  await db.sendPasswordReset(String(email || '').trim(), location.origin + location.pathname);
+}
+
+/** Simpan password baru (setelah membuka link reset, atau ganti password). */
+export async function setNewPassword(password) {
+  if (String(password || '').length < 8) throw new Error('Password minimal 8 karakter');
+  await db.updatePassword(password);
+}
+
 export async function logout() {
   if (store.mode() === 'cloud') {
     try {

@@ -107,6 +107,9 @@ Project Supabase: **ProjectManager_** (semua tabel berawalan `pm_`).
    jalankan migrasi berikutnya sampai `028_pengetatan_akses.sql`, yang menghapus aturan setup awal ini.*
 5. **Authentication → Sign In / Providers**: matikan *Allow new users to sign up* (akun dibuat admin lewat langkah 2),
    pastikan *Confirm email* & *Secure email change* aktif.
+6. **Lupa password** (opsional, butuh SMTP): Authentication → Emails → *SMTP Settings* isi penyedia email (mis. Resend / Brevo),
+   lalu Authentication → URL Configuration: *Site URL* = alamat aplikasi, dan tambahkan alamat itu di *Redirect URLs*
+   (mis. `https://alamat-aplikasi/**`). Link di email membuka halaman **Buat password baru** di aplikasi.
 
 ### Hak akses (Row Level Security)
 | Role | Akses |

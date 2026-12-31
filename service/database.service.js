@@ -175,6 +175,18 @@ export async function signIn(email, password) {
   return must(await c.auth.signInWithPassword({ email, password })).session;
 }
 
+/** Kirim email link reset password (Supabase Auth → SMTP). */
+export async function sendPasswordReset(email, redirectTo) {
+  const c = await client();
+  must(await c.auth.resetPasswordForEmail(email, { redirectTo }));
+}
+
+/** Ganti password user yang sedang login (termasuk sesi dari link reset). */
+export async function updatePassword(password) {
+  const c = await client();
+  must(await c.auth.updateUser({ password }));
+}
+
 export async function signOut() {
   const c = await client();
   await c.auth.signOut();
