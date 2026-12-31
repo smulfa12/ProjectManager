@@ -68,7 +68,7 @@ function renderUser() {
 /** Lonceng reminder: angka = target hari ini + terlambat (merah bila belum dibaca hari ini). */
 function bell() {
   const n = inapp.count();
-  const unread = n > 0 && !inapp.readToday();
+  const unread = (n > 0 && !inapp.readToday()) || inapp.newTodos().length > 0;
   return `<button class="bell ${unread ? 'bell--unread' : ''}" data-bell title="Reminder hari ini" aria-label="Reminder hari ini">🔔${n ? `<span class="bell__count">${n}</span>` : ''}</button>`;
 }
 
@@ -154,6 +154,8 @@ export function setupShell() {
   labelStackTables();
   // cuti baru dari rekan (realtime) → toast / notifikasi browser tanpa harus pindah halaman
   store.onChange((evt) => evt.remote && evt.key === 'leaves' && !evt.deleted && leaveNotice((location.hash.slice(1) || '/').split('?')[0]));
+  // to-do di-assign / dilihat → angka lonceng ikut diperbarui
+  store.onChange((evt) => evt.key === 'todos' && renderUser());
   nav.innerHTML = MENU.map((m, i) => `${m.group !== MENU[i - 1]?.group ? `<div class="nav__group" data-group="${m.group}">${m.group}</div>` : ''}<a href="#${m.path}" data-section="${m.section}" data-in="${m.group}"><span class="nav__icon">${m.icon}</span><span>${m.label}</span></a>`).join('');
   document.querySelector('[data-menu-toggle]')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
   document.querySelector('[data-nav-backdrop]')?.addEventListener('click', () => document.body.classList.remove('nav-open'));

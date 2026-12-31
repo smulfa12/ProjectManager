@@ -9,6 +9,7 @@
 import * as store from './store.service.js';
 import * as auth from './auth.service.js';
 import * as reminder from './reminder.service.js';
+import * as todos from './todo.service.js';
 import { today, toISODate } from './format.service.js';
 
 const SESSION_KEY = 'pm.reminder.shown';
@@ -19,10 +20,13 @@ export function mine() {
   return me ? reminder.forMember(me, today()) : null;
 }
 
-/** Jumlah untuk badge lonceng: target hari ini + terlambat. */
+/** To-do baru dari rekan yang belum dilihat. */
+export const newTodos = () => (todos.available() && !auth.viewAsMember() ? todos.newAssigned() : []);
+
+/** Jumlah untuk badge lonceng: target hari ini + terlambat + to-do baru dari rekan. */
 export function count() {
   const r = mine();
-  return r ? r.today.length + r.overdue.length : 0;
+  return r ? r.today.length + r.overdue.length + newTodos().length : 0;
 }
 
 /** Sudah ditandai dibaca hari ini? */
@@ -40,7 +44,7 @@ export function shouldAutoShow() {
     if (sessionStorage.getItem(SESSION_KEY) === today()) return false;
   } catch { /* abaikan */ }
   const r = mine();
-  return Boolean(r && !r.empty && !readToday());
+  return Boolean(r && ((!r.empty && !readToday()) || newTodos().length));
 }
 
 export function markShown() {

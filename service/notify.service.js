@@ -17,7 +17,7 @@ const KEY = 'pm.notify';
 const SEEN_KEY = 'pm.notify.seen';
 
 export const CATEGORIES = [
-  { key: 'assign', icon: '🗓️', label: 'Activity baru / dipindahkan ke saya' },
+  { key: 'assign', icon: '🗓️', label: 'Activity / to-do baru untuk saya' },
   { key: 'status', icon: '📁', label: 'Status project saya berubah' },
   { key: 'attention', icon: '⚠️', label: 'Need Attention baru di client saya' },
   { key: 'sla', icon: '⏱️', label: 'Tiket PRL mendekati / lewat SLA (sisa ≤ 2 jam)' },
@@ -123,6 +123,9 @@ function onRemote(evt) {
   if (evt.key === 'activities' && r.memberId === me.id && b?.memberId !== me.id && r.status !== 'done') {
     const p = r.projectId ? store.get('projects', r.projectId) : null;
     notify({ cat: 'assign', title: '🗓️ Activity baru untuk Anda', body: `${r.title}${p ? ` · ${clientCode(p.clientId)} ${code(p)}` : ''}`, href: '/activity?member=' + me.id, tag: `act-${r.id}` });
+  }
+  if (evt.key === 'todos' && r.assigneeId === me.id && b?.assigneeId !== me.id && r.memberId !== me.id && !r.doneAt) {
+    notify({ cat: 'assign', title: `✋ To-do dari ${store.get('members', r.memberId)?.name || 'rekan'}`, body: `${r.title}${r.dueDate ? ` · ${r.dueDate.split('-').reverse().join('/')}` : ''}`, href: '/', tag: `todo-${r.id}` });
   }
   if (evt.key === 'projects' && b && b.status !== r.status && isMine(me, r)) {
     notify({ cat: 'status', title: `📁 ${clientCode(r.clientId)} ${code(r)}: ${r.status}`, body: `${r.title} (sebelumnya ${b.status || '-'})`, href: `/project/detail?id=${r.id}`, tag: `st-${r.id}` });

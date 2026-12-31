@@ -116,6 +116,9 @@ export async function loadDemo() {
     row('td7', { memberId: 'm4', title: 'Kirim notulen meeting ke bank', dueDate: d(-2), projectId: '', clientId: 'c2', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
     row('td8', { memberId: 'm5', title: 'Cek log error notifikasi email', dueDate: '', projectId: '', clientId: 'c2', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
     row('td9', { memberId: 'm3', title: 'Catatan pribadi: belajar tools baru', dueDate: '', projectId: '', clientId: '', pinned: false, doneAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    // to-do yang di-assign: dari Andi untuk Budi (user demo), dan dari Budi untuk Citra
+    row('td10', { memberId: 'm1', assigneeId: 'm2', title: 'Cek ulang dokumen UAT sebelum dikirim', dueDate: d(1), projectId: 'p2', clientId: 'c1', pinned: false, doneAt: '', seenAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
+    row('td11', { memberId: 'm2', assigneeId: 'm3', title: 'Buat simulasi excel untuk meeting', dueDate: d(2), projectId: '', clientId: '', pinned: false, doneAt: '', seenAt: '', activityId: '', fuKey: '', snoozeUntil: '' }),
   ]);
   // penilaian KPI contoh: semester berjalan dibuka, semester lalu sudah ditutup (hasil Budi tersedia)
   const per = kpi.periodOf(t);
